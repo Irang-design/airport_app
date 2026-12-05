@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#ffffff">
+    <title>차근차근 공항 · 여행 안내</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script src="/js/trip.js" defer></script>
+  </head>
+  <body>
+    <main class="trip">
+      <header class="trip-header">
+        <p class="brand">차근차근 공항</p>
+        <div class="progress-label">
+          <span id="group"></span>
+          <span id="progress-text"></span>
+        </div>
+        <progress id="progress" aria-label="여행 단계 진행"></progress>
+      </header>
+
+      <section class="step" aria-labelledby="step-title">
+        <h1 id="step-title" tabindex="-1"></h1>
+        <p class="action" id="step-action"></p>
+        <p class="details" id="step-details"></p>
+        <div class="highlight" id="highlight" hidden>
+          <p id="highlight-label"></p>
+          <p id="highlight-value"></p>
+        </div>
+        <fieldset id="checklist" hidden>
+          <legend class="visually-hidden">출발 전 준비 항목</legend>
+          <div id="checklist-items"></div>
+        </fieldset>
+      </section>
+    </main>
+
+    <footer class="controls">
+      <div class="controls-inner">
+        <nav class="step-controls" aria-label="여행 단계 이동">
+          <button class="previous" id="previous" type="button">이전</button>
+          <button class="next" id="next" type="button">다 했어요 <span aria-hidden="true">→</span> 다음</button>
+        </nav>
+        <button class="help-button" id="help" type="button"><span aria-hidden="true">🙋</span> 도와줘</button>
+      </div>
+    </footer>
+
+    <dialog id="help-dialog" aria-labelledby="help-title">
+      <h2 id="help-title">준비 중</h2>
+      <p>도움 기능을 준비하고 있어요.</p>
+      <form method="dialog">
+        <button class="next" autofocus>닫기</button>
+      </form>
+    </dialog>
+  </body>
+</html>
