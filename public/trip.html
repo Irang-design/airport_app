@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#ffffff">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항 · 여행 안내</title>
-    <link rel="stylesheet" href="/css/styles.css?v=6">
-    <script src="/js/help.js?v=6" defer></script>
-    <script src="/js/trip.js?v=6" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=7">
+    <script src="/js/help.js?v=7" defer></script>
+    <script src="/js/trip.js?v=7" defer></script>
   </head>
   <body>
     <main class="trip">
@@ -49,6 +49,7 @@
           <legend class="visually-hidden">출발 전 준비 항목</legend>
           <div id="checklist-items"></div>
         </fieldset>
+        <button class="previous trip-ask" id="trip-ask" type="button" hidden>💬 AI에게 물어보기</button>
       </section>
     </main>
 
@@ -66,7 +67,7 @@
       <h2 id="help-title" tabindex="-1">도와줘</h2>
       <div class="help-menu" id="help-menu">
         <button class="previous" type="button" data-help="staff">🪪 직원에게 보여주기</button>
-        <button class="previous" type="button" data-help="ai">❓ AI에게 물어보기</button>
+        <button class="previous" type="button" data-help="ai">💬 AI에게 물어보기</button>
         <button class="previous" type="button" data-help="official">☎️ 공식 도움 받기</button>
         <button class="previous" type="button" data-help="notify" hidden>📩 도와줄 사람에게 알리기</button>
       </div>
@@ -76,5 +77,20 @@
         <button class="next">닫기</button>
       </form>
     </dialog>
+    <template id="ask-guide-template">
+      <form class="ask-guide">
+        <label for="ask-guide-question">무엇이 궁금하세요?</label>
+        <textarea id="ask-guide-question" rows="3" maxlength="500" required></textarea>
+        <div class="ask-examples" role="group" aria-label="예시 질문">
+          <button class="previous" type="button">보조배터리 가져가도 돼요?</button>
+          <button class="previous" type="button">물이나 화장품 가져가도 돼요?</button>
+          <button class="previous" type="button">Visit Japan Web이 뭐예요?</button>
+        </div>
+        <button class="next ask-submit" type="submit">질문하기</button>
+        <p class="ask-status" role="status"></p>
+        <button class="previous ask-retry" type="button" hidden>다시 시도</button>
+        <section class="ask-answer" aria-label="답변" aria-live="polite" hidden></section>
+      </form>
+    </template>
   </body>
 </html>

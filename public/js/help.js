@@ -1,4 +1,4 @@
-function setupHelp({ button, tripUrl, getStep, getStepById, getStepNumber, canNotify }) {
+function setupHelp({ button, askButton, tripUrl, getStep, getStepById, getStepNumber, canNotify }) {
   const dialog = document.querySelector('#help-dialog');
   const title = document.querySelector('#help-title');
   const menu = document.querySelector('#help-menu');
@@ -117,6 +117,69 @@ function setupHelp({ button, tripUrl, getStep, getStepById, getStepNumber, canNo
     }
   }
 
+  function showAi() {
+    const askView = openView('ai', 'AI에게 물어보기');
+    content.append(document.querySelector('#ask-guide-template').content.cloneNode(true));
+    const form = content.querySelector('form');
+    const question = form.querySelector('textarea');
+    const submit = form.querySelector('.ask-submit');
+    const retry = form.querySelector('.ask-retry');
+    const waitingForAnswer = form.querySelector('.ask-status');
+    const answerBox = form.querySelector('.ask-answer');
+    const examples = form.querySelectorAll('.ask-examples button');
+    for (const example of examples) {
+      example.addEventListener('click', () => {
+        question.value = example.textContent.trim();
+        question.focus();
+      });
+    }
+    retry.addEventListener('click', () => form.requestSubmit());
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const text = question.value.trim();
+      if (!text || submit.disabled) return;
+      submit.disabled = true;
+      question.readOnly = true;
+      for (const example of examples) example.disabled = true;
+      retry.hidden = true;
+      answerBox.hidden = true;
+      answerBox.replaceChildren();
+      waitingForAnswer.textContent = '찾아보고 있어요…';
+
+      try {
+        const response = await fetch(`${tripUrl}/ask`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: text }),
+        });
+        if (!response.ok) throw new Error();
+        const answer = await response.json();
+        if (view !== askView || !dialog.open) return;
+        for (const line of answer.lines) paragraph(line, answerBox);
+        if (answer.sources.length) {
+          const sources = document.createElement('ul');
+          sources.className = 'ask-sources';
+          sources.setAttribute('aria-label', '출처');
+          for (const source of answer.sources) {
+            const item = document.createElement('li');
+            item.textContent = `${source.title} · ${source.organizations.join(', ')} · 확인 날짜 ${source.verifiedOn}`;
+            sources.append(item);
+          }
+          answerBox.append(sources);
+        }
+        answerBox.hidden = false;
+        waitingForAnswer.textContent = '';
+      } catch {
+        if (view !== askView || !dialog.open) return;
+        waitingForAnswer.textContent = '답을 불러오지 못했어요.';
+        retry.hidden = false;
+      } finally {
+        submit.disabled = false;
+        question.readOnly = false;
+        for (const example of examples) example.disabled = false;
+      }
+    });
+  }
+
   async function notifyHelper(step, stepNumber) {
     if (notifying) return;
     notifying = true;
@@ -225,12 +288,17 @@ function setupHelp({ button, tripUrl, getStep, getStepById, getStepNumber, canNo
     dialog.showModal();
     openView('menu', '도와줘');
   });
+  askButton.addEventListener('click', () => {
+    dialogOpener = askButton;
+    dialog.showModal();
+    showAi();
+  });
   menu.addEventListener('click', (event) => {
     const option = event.target.closest('button[data-help]')?.dataset.help;
     const step = getStep();
     if (!step?.help) return;
     if (option === 'staff') void showStaff(step);
-    if (option === 'ai') openView('ai', '준비 중');
+    if (option === 'ai') showAi();
     if (option === 'official') showOfficial(step);
     if (option === 'notify' && canNotify()) void notifyHelper(step, getStepNumber());
   });

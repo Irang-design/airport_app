@@ -9,6 +9,7 @@ const checklistContainer = document.querySelector('#checklist-items');
 const previous = document.querySelector('#previous');
 const next = document.querySelector('#next');
 const help = document.querySelector('#help');
+const ask = document.querySelector('#trip-ask');
 const status = document.querySelector('#save-status');
 
 const query = new URLSearchParams(window.location.search);
@@ -73,6 +74,7 @@ function renderStep() {
   previous.hidden = currentStep === 1;
   next.hidden = !step;
   help.hidden = !step;
+  ask.hidden = !step;
 }
 
 async function saveProgress(stepNumber, checkState) {
@@ -154,6 +156,7 @@ previous.addEventListener('click', () => saveProgress(currentStep - 1, checkedIt
 next.addEventListener('click', () => saveProgress(currentStep + 1, checkedItems));
 const startHelpReplies = setupHelp({
   button: help,
+  askButton: ask,
   tripUrl,
   getStep: () => steps[currentStep - 1],
   getStepById: (id) => steps.find((step) => step.id === id),

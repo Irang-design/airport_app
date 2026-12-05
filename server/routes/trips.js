@@ -5,6 +5,7 @@ const { generateSteps } = require('../services/steps');
 const { dateInSeoul, getFlightInfo, getCachedFlightInfo, getDepartureCongestion } = require('../services/airport');
 const { effectiveDeparture, currentStepNumber } = require('../services/trip-view');
 const { stepHelp, hasHelper, helperPhone, japaneseStaffHelp, validRequestId } = require('../services/help');
+const { answerQuestion } = require('../services/guides');
 
 const router = express.Router();
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
@@ -147,6 +148,18 @@ router.get('/:travelerToken', async (req, res) => {
     canNotifyHelper: hasHelper(trip),
     flightAlerts,
   });
+});
+
+router.post('/:travelerToken/ask', async (req, res) => {
+  const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+  if (!question || question.length > 500) {
+    return res.status(400).json({ error: '질문을 500자 이내로 입력해 주세요.' });
+  }
+  try {
+    return res.json(await answerQuestion(req.trip, question));
+  } catch {
+    return res.status(502).json({ error: '답을 불러오지 못했어요. 다시 시도해 주세요.' });
+  }
 });
 
 router.post('/:travelerToken/help/:stepId/translation', async (req, res) => {

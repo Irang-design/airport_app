@@ -340,6 +340,28 @@ dialog button { width: 100%; margin-top: 20px; }
 
 .help-dialog .help-menu button { margin: 0; }
 .help-source { font-size: 1rem; }
+.trip-ask { width: 100%; margin-top: 20px; }
+.ask-guide, .ask-examples, .ask-answer { display: grid; gap: 10px; }
+.ask-guide label { font-weight: 800; }
+.ask-guide textarea {
+  width: 100%;
+  padding: 10px;
+  border: 2px solid #637b9f;
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+}
+
+.help-dialog .ask-guide button { margin: 0; }
+.ask-status:empty { position: absolute; }
+.ask-answer { padding: 12px; border-radius: 12px; background: #edf4ff; }
+.ask-sources {
+  margin: 0;
+  padding: 8px 0 0 22px;
+  border-top: 1px solid var(--line);
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
 .help-reply {
   margin-bottom: 16px;
   padding: 16px;

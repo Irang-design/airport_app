@@ -7,6 +7,7 @@
 ```powershell
 npm.cmd install
 npm.cmd run migrate
+npm.cmd run index-guides
 npm.cmd start
 ```
 
@@ -26,4 +27,8 @@ Invoke-RestMethod http://localhost:3000/api/health
 
 적용 내역은 `schema_migrations`에 기록됩니다. 같은 명령을 다시 실행하면 기록된 파일을 건너뜁니다.
 
-`npm.cmd run index-guides`는 현재 준비 상태만 출력합니다.
+## AI 질문용 안내 문서
+
+`npm.cmd run index-guides`는 `server/data/guides/`의 Markdown 파일을 읽습니다. 이 폴더가 없으면 프로젝트 루트의 안내 문서 다섯 개를 사용합니다. 문서 앞부분의 YAML에서 제목, 출처 기관과 URL, 확인 날짜를 읽고 본문은 `##` 제목 단위로 나눕니다.
+
+모든 임베딩을 만든 뒤 DB 색인을 한 번에 교체합니다. 안내 문서가 바뀌면 이 명령을 다시 실행하세요.
