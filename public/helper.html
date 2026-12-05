@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>차근차근 공항 · 도우미</title>
+    <link rel="stylesheet" href="/css/styles.css?v=6">
+    <script src="/js/helper.js?v=6" defer></script>
+  </head>
+  <body>
+    <main class="setup helper">
+      <header class="setup-header">
+        <p class="brand">차근차근 공항</p>
+        <h1 id="helper-heading">여행 정보를 불러오고 있어요…</h1>
+      </header>
+      <p id="helper-status" role="status"></p>
+      <div id="helper-dashboard" class="setup-section" hidden>
+        <section class="helper-requests" aria-labelledby="requests-title" hidden>
+          <h2 id="requests-title" tabindex="-1">도움 요청</h2>
+          <div id="helper-requests" aria-live="polite"></div>
+        </section>
+        <section class="share-card" aria-labelledby="current-card-heading">
+          <h2 id="current-card-heading">지금 여행자가 보고 있는 화면</h2>
+          <div id="helper-current-card" class="helper-current-card"></div>
+        </section>
+        <section class="share-card" aria-labelledby="flight-summary-title">
+          <h2 id="flight-summary-title">항공편 요약</h2>
+          <dl class="helper-flight">
+            <dt>편명</dt><dd id="flight-number"></dd>
+            <dt>출발 시각</dt><dd id="flight-departure"></dd>
+            <dt>터미널</dt><dd id="flight-terminal"></dd>
+            <dt>게이트</dt><dd id="flight-gate"></dd>
+            <dt>운항 상태</dt><dd id="flight-status"></dd>
+          </dl>
+          <a class="setup-open" id="track-flight" target="_blank" rel="noopener noreferrer">✈️ 비행기 위치 보기</a>
+        </section>
+        <section class="share-card" aria-labelledby="helper-steps-title">
+          <h2 id="helper-steps-title" tabindex="-1">전체 단계</h2>
+          <ol id="helper-steps" class="helper-steps"></ol>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

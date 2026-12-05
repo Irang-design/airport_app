@@ -6,11 +6,21 @@
     <meta name="theme-color" content="#ffffff">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항 · 여행 안내</title>
-    <link rel="stylesheet" href="/css/styles.css">
-    <script src="/js/trip.js" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=6">
+    <script src="/js/help.js?v=6" defer></script>
+    <script src="/js/trip.js?v=6" defer></script>
   </head>
   <body>
     <main class="trip">
+      <section class="help-reply" id="help-reply" aria-label="도우미 답장" hidden>
+        <p id="help-reply-message" role="status"></p>
+        <div class="help-reply-actions">
+          <button class="previous" id="help-reply-staff" type="button" hidden>직원에게 보여주기 열기</button>
+          <button class="next" id="help-reply-seen" type="button">알겠어요</button>
+        </div>
+        <p id="help-reply-status" role="status"></p>
+      </section>
+      <p class="help-waiting" id="help-waiting" role="status" hidden></p>
       <div class="flight-alert" id="flight-alert" role="status" hidden></div>
       <header class="trip-header">
         <p class="brand">차근차근 공항</p>
@@ -52,11 +62,18 @@
       </div>
     </footer>
 
-    <dialog id="help-dialog" aria-labelledby="help-title">
-      <h2 id="help-title">준비 중</h2>
-      <p>도움 기능을 준비하고 있어요.</p>
+    <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+      <h2 id="help-title" tabindex="-1">도와줘</h2>
+      <div class="help-menu" id="help-menu">
+        <button class="previous" type="button" data-help="staff">🪪 직원에게 보여주기</button>
+        <button class="previous" type="button" data-help="ai">❓ AI에게 물어보기</button>
+        <button class="previous" type="button" data-help="official">☎️ 공식 도움 받기</button>
+        <button class="previous" type="button" data-help="notify" hidden>📩 도와줄 사람에게 알리기</button>
+      </div>
+      <div id="help-content" class="help-content" hidden></div>
+      <p id="help-status" role="status"></p>
       <form method="dialog">
-        <button class="next" autofocus>닫기</button>
+        <button class="next">닫기</button>
       </form>
     </dialog>
   </body>

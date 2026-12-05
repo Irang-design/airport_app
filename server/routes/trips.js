@@ -2,7 +2,9 @@ const { createHash, randomBytes } = require('node:crypto');
 const express = require('express');
 const pool = require('../db');
 const { generateSteps } = require('../services/steps');
-const { dateInSeoul, getFlightInfo, getDepartureCongestion } = require('../services/airport');
+const { dateInSeoul, getFlightInfo, getCachedFlightInfo, getDepartureCongestion } = require('../services/airport');
+const { effectiveDeparture, currentStepNumber } = require('../services/trip-view');
+const { stepHelp, hasHelper, helperPhone, japaneseStaffHelp, validRequestId } = require('../services/help');
 
 const router = express.Router();
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
@@ -81,13 +83,14 @@ router.param('travelerToken', async (req, res, next, token) => {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return notFound();
   if (!pool) return res.status(503).json({ error: '여행 정보를 불러올 수 없어요.' });
   const { rows: [trip] } = await pool.query(`
-    SELECT id, traveler_name AS "travelerName", flight_number AS "flightNumber",
+    SELECT trips.id, traveler_name AS "travelerName", flight_number AS "flightNumber", airline,
       booking_reference AS "bookingRef", departure_at AS "departureAt",
       to_char(departure_date, 'YYYY-MM-DD') AS "departureDate",
       arrival_city AS "arrivalCity", arrival_country AS "arrivalCountry",
       phone_type AS "phoneType", checklist, current_step AS "currentStep",
-      current_step_id AS "currentStepId"
-    FROM trips WHERE traveler_token_hash = $1
+      current_step_id AS "currentStepId",
+      helper_name AS "helperName", helper_contact AS "helperContact"
+    FROM trips LEFT JOIN trip_helpers ON trip_helpers.trip_id = trips.id WHERE traveler_token_hash = $1
   `, [hashToken(token)]);
   if (!trip) return notFound();
 
@@ -118,20 +121,18 @@ router.get('/:travelerToken', async (req, res) => {
   const { trip } = req;
   const now = currentTime(req);
   const flight = await readTripFlight(trip, now);
-  const departureAt = trip.departureAt ?? (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(flight.departureTime ?? '')
-    ? new Date(`${trip.departureDate}T${flight.departureTime}:00+09:00`) : null);
+  const departureAt = effectiveDeparture(trip, flight);
   const untilDeparture = departureAt ? departureAt.getTime() - now.getTime() : NaN;
   const congestion = untilDeparture >= 0 && untilDeparture <= 4 * 60 * 60 * 1000
     && trip.departureDate === dateInSeoul(now)
     ? await getDepartureCongestion(flight.terminal, now)
     : { pending: departureAt ? untilDeparture > 0 : trip.departureDate >= dateInSeoul(now) };
   const steps = generateSteps({ ...trip, departureAt }, { ...flight, congestion });
-  const baseSteps = generateSteps(trip);
-  const stepId = trip.currentStepId ?? (baseSteps[trip.currentStep - 1]?.id ?? 'complete');
-  let stepIndex = steps.findIndex(({ id }) => id === stepId);
-  if (stepId === 'shuttle-train' && stepIndex < 0) {
-    stepIndex = steps.findIndex(({ id }) => id === 'boarding-gate');
-  }
+  const cards = steps.map(({ id, title, say, highlight, extraHighlight }) =>
+    ({ id, title, say, highlight, extraHighlight }));
+  await pool.query(`
+    UPDATE trips SET traveler_cards = $2 WHERE id = $1 AND traveler_cards IS DISTINCT FROM $2::jsonb
+  `, [trip.id, JSON.stringify(cards)]);
   const flightAlerts = [];
   if (flight.delayed) flightAlerts.push(`${trip.flightNumber} 항공편이 지연됐어요.`);
   if (flight.gateChanged) {
@@ -140,15 +141,81 @@ router.get('/:travelerToken', async (req, res) => {
       : '탑승 게이트가 바뀌었어요. 공항 전광판을 확인하세요.');
   }
   res.json({
-    steps,
+    steps: steps.map((step) => ({ ...step, help: stepHelp(trip, flight, step) })),
     checklist: trip.checklist,
-    currentStep: stepIndex >= 0 ? stepIndex + 1 : steps.length + 1,
+    currentStep: currentStepNumber(trip, steps),
+    canNotifyHelper: hasHelper(trip),
     flightAlerts,
   });
 });
 
+router.post('/:travelerToken/help/:stepId/translation', async (req, res) => {
+  const { trip } = req;
+  const flight = await getCachedFlightInfo(trip.flightNumber, trip.departureDate);
+  const step = generateSteps(trip, flight).find(({ id }) => id === req.params.stepId);
+  if (!step || step.phase !== '도착해서' || trip.arrivalCountry !== 'JP') {
+    return res.status(404).json({ error: '번역할 안내를 찾을 수 없어요.' });
+  }
+  const { korean } = stepHelp(trip, flight, step);
+  return res.json({ korean, japanese: await japaneseStaffHelp(korean) });
+});
+
+router.post('/:travelerToken/help-requests', async (req, res) => {
+  const { trip } = req;
+  if (!hasHelper(trip)) return res.status(404).json({ error: '등록된 도우미가 없어요.' });
+  const flight = await getCachedFlightInfo(trip.flightNumber, trip.departureDate);
+  const steps = generateSteps(trip, flight);
+  const { stepId, stepNumber } = req.body ?? {};
+  const number = stepNumber ?? currentStepNumber(trip, steps);
+  if (!Number.isInteger(number) || number < 1) {
+    return res.status(400).json({ error: '도움을 요청할 여행 단계를 찾을 수 없어요.' });
+  }
+  let step = steps[number - 1];
+  if (stepId && step?.id !== stepId) {
+    // The traveler card may still reflect the shuttle layout from an earlier airport lookup.
+    const alternative = steps.some(({ id }) => id === 'shuttle-train')
+      ? generateSteps(trip)
+      : generateSteps(trip, { terminal: '제1여객터미널', gate: '101' });
+    step = alternative[number - 1]?.id === stepId ? alternative[number - 1] : null;
+  }
+  if (!step) return res.status(400).json({ error: '도움을 요청할 여행 단계를 찾을 수 없어요.' });
+  await pool.query(`
+    INSERT INTO help_requests (trip_id, step_number, step_id, step_title)
+    VALUES ($1, $2, $3, $4)
+  `, [trip.id, number, step.id, step.title]);
+  return res.status(201).json({ helperName: trip.helperName, phone: helperPhone(trip.helperContact) });
+});
+
+router.get('/:travelerToken/help-requests', async (req, res) => {
+  const { trip } = req;
+  const { rows } = await pool.query(`
+    SELECT id, step_id AS "stepId", reply_code AS code, reply_text AS text
+    FROM help_requests
+    WHERE trip_id = $1 AND (
+      acknowledged_at IS NULL OR (reply_code IS NOT NULL AND reply_seen_at IS NULL)
+    )
+    ORDER BY acknowledged_at, id
+  `, [trip.id]);
+  res.json({
+    helperName: trip.helperName,
+    waiting: rows.some(({ code }) => !code),
+    replies: rows.filter(({ code }) => code),
+  });
+});
+
+router.post('/:travelerToken/help-requests/:requestId/seen', async (req, res) => {
+  const { requestId } = req.params;
+  if (!validRequestId(requestId)) return res.status(404).json({ error: '답장을 찾을 수 없어요.' });
+  const result = await pool.query(`
+    UPDATE help_requests SET reply_seen_at = COALESCE(reply_seen_at, now())
+    WHERE id = $1 AND trip_id = $2 AND reply_code IS NOT NULL
+  `, [requestId, req.trip.id]);
+  if (!result.rowCount) return res.status(404).json({ error: '답장을 찾을 수 없어요.' });
+  return res.status(204).end();
+});
+
 router.post('/:travelerToken/progress', async (req, res) => {
-  const { currentStep, currentStepId, checklist } = req.body ?? {};
+  const { currentStep, currentStepId, checklist, completedStepId } = req.body ?? {};
   const { trip } = req;
   // A saved step ID refers to the itinerary the traveler saw, even after a flight refresh.
   const steps = currentStepId === undefined
@@ -162,18 +229,24 @@ router.post('/:travelerToken/progress', async (req, res) => {
     return res.status(400).json({ error: '진행 상태를 다시 확인해 주세요.' });
   }
   const plainId = idAtStep(steps);
-  const shuttleId = currentStepId === undefined ? undefined
-    : idAtStep(generateSteps(trip, { terminal: '제1여객터미널', gate: '101' }));
+  const shuttleSteps = currentStepId === undefined ? []
+    : generateSteps(trip, { terminal: '제1여객터미널', gate: '101' });
+  const shuttleId = shuttleSteps.length ? idAtStep(shuttleSteps) : undefined;
   const savedId = currentStepId ?? plainId;
   if (!savedId || (savedId !== plainId && savedId !== shuttleId)) {
     return res.status(400).json({ error: '진행 상태를 다시 확인해 주세요.' });
   }
+  const completedId = completedStepId && [steps, shuttleSteps].some((cards) =>
+    idAtStep(cards) === savedId && cards[currentStep - 2]?.id === completedStepId)
+    ? completedStepId : null;
 
   const result = await pool.query(`
     UPDATE trips
-    SET checklist = $1, current_step = $2, current_step_id = $3
+    SET checklist = $1, current_step = $2, current_step_id = $3,
+      completed_steps = CASE WHEN $5::text IS NOT NULL AND NOT ($5 = ANY(completed_steps))
+        THEN array_append(completed_steps, $5) ELSE completed_steps END
     WHERE id = $4
-  `, [JSON.stringify(checklist), currentStep, savedId, trip.id]);
+  `, [JSON.stringify(checklist), currentStep, savedId, trip.id, completedId]);
   return result.rowCount
     ? res.json({ checklist, currentStep })
     : res.status(404).json({ error: '여행 정보를 찾을 수 없어요' });

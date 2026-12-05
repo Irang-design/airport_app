@@ -52,6 +52,9 @@ function generateSteps(trip, airportInfo = {}) {
     terminalAction: terminal ? messages.terminalKnown.replace('{terminal}', () => terminal) : messages.terminalUnknown,
     checkinCounter: String(airportInfo.checkinCounter ?? '').trim() || reason,
     gate: gate || reason,
+    helpGatePhrase: gate ? messages.helpGate.replace('{gate}', () => gate) : messages.helpGateUnknown,
+    helpTerminalPhrase: terminal
+      ? messages.helpTerminal.replace('{terminal}', () => terminal) : messages.helpTerminalUnknown,
     recommendedExit,
     exitNote: recommendation ? messages.exitNote : '',
     exitAction: recommendation ? messages.exitKnown : messages.exitUnknown,
@@ -69,6 +72,7 @@ function generateSteps(trip, airportInfo = {}) {
     id: step.id,
     phase: step.phase,
     title: fill(step.title),
+    helpPhrase: fill(step.helpPhrase),
     say: fill(step.say),
     details: step.details.map(fill).filter(Boolean),
     highlight: renderHighlight(step.highlight),

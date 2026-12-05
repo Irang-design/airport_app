@@ -329,6 +329,79 @@ dialog button { width: 100%; margin-top: 20px; }
   border-radius: 12px;
 }
 
+.help-dialog { max-height: calc(100dvh - 24px); }
+.help-menu,
+.help-content,
+.helper-requests,
+#helper-requests {
+  display: grid;
+  gap: 12px;
+}
+
+.help-dialog .help-menu button { margin: 0; }
+.help-source { font-size: 1rem; }
+.help-reply {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 2px solid var(--blue);
+  border-radius: 12px;
+  background: #edf4ff;
+}
+
+#help-reply-message { font-size: clamp(26px, 5vw, 36px); font-weight: 800; }
+#help-reply-status:not(:empty) { margin-top: 10px; }
+.help-reply-actions { display: grid; gap: 8px; margin-top: 12px; }
+.help-waiting { margin-bottom: 12px; font-size: .875rem; }
+.helper-current-card h3 { margin: 0 0 8px; font-size: 1.25rem; }
+.helper-highlight-value { font-size: 1.35rem; font-weight: 800; }
+#help-status:not(:empty) { margin-top: 12px; font-weight: 800; }
+
+.staff-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: clamp(16px, 5vw, 48px);
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+}
+
+.staff-dialog .help-content {
+  font-size: clamp(36px, 7vw, 72px);
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.helper-flight {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.helper-flight dt { font-weight: 800; }
+.helper-flight dd { margin: 0; overflow-wrap: anywhere; }
+.helper-request {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 2px solid #922a20;
+  border-radius: 12px;
+  background: #fff0eb;
+  color: #742419;
+  font-weight: 800;
+}
+
+.helper-request button { justify-self: start; }
+.helper-steps { margin: 0; padding-inline-start: 36px; }
+.helper-steps li { padding: 4px 8px; }
+.helper-steps [aria-current="step"] { background: #fff5ce; }
+.helper-steps strong { white-space: nowrap; }
+
 @media (min-width: 600px) {
   .setup-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

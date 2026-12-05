@@ -1,5 +1,9 @@
 {
   "messages": {
+    "helpTerminal": "{terminal}으로 가는 길을 찾고 있어요.",
+    "helpTerminalUnknown": "출발 터미널로 가는 길을 찾고 있어요.",
+    "helpGate": "{gate}번 탑승구를 찾고 있어요.",
+    "helpGateUnknown": "탑승구를 찾고 있어요.",
     "airportArrivalTargetPending": "출발 시각을 확인하면 공항 도착 목표 시각을 알려드려요",
     "checkinByReference": "키오스크에서 예약을 찾으세요.",
     "checkinReferenceLabel": "키오스크에 입력할 예약번호",
@@ -52,6 +56,7 @@
   "steps": [
   {
     "id": "preparation", "phase": "출발 전", "condition": "always",
+    "helpPhrase": "출발 전에 무엇을 준비해야 하는지 알려주세요.",
     "title": "출발 전 준비 체크리스트",
     "say": "준비한 항목을 하나씩 체크해 주세요.",
     "details": ["아직 준비하지 못한 항목은 비워 두세요.", "다음 단계에서 {preparationTopics} 안내를 볼 수 있어요."],
@@ -66,6 +71,7 @@
   },
   {
     "id": "esim-install", "phase": "출발 전", "condition": "hasEsim",
+    "helpPhrase": "휴대폰에 여행용 eSIM을 설치하는 것을 도와주세요.",
     "title": "eSIM 설치",
     "say": "와이파이에 연결된 곳에서 구매한 eSIM을 휴대폰에 추가하세요.",
     "details": ["{installInstructions}", "설치한 회선은 도착 전까지 꺼 두세요.", "{esimWarning}"],
@@ -73,6 +79,7 @@
   },
   {
     "id": "entry-preparation", "phase": "출발 전", "condition": "always",
+    "helpPhrase": "도착 국가에 입국할 때 필요한 서류를 확인하고 싶어요.",
     "title": "{entryTitle}",
     "say": "{entryAction}",
     "details": ["{entryPreparation}"],
@@ -80,6 +87,7 @@
   },
   {
     "id": "terminal", "phase": "공항에서", "condition": "always",
+    "helpPhrase": "{helpTerminalPhrase}",
     "title": "터미널 찾기",
     "say": "{terminalAction}",
     "details": ["공항에 가는 버스나 열차의 목적지를 확인하세요.", "도착하면 출발 안내 표지판을 따라가세요."],
@@ -88,6 +96,7 @@
   },
   {
     "id": "checkin-counter", "phase": "공항에서", "condition": "always",
+    "helpPhrase": "체크인 카운터를 찾고 있어요.",
     "title": "체크인 카운터 찾기",
     "say": "출발층에서 탑승할 항공편의 체크인 카운터를 찾으세요.",
     "details": ["출발 안내 전광판에서 편명을 찾아 카운터 위치를 확인하세요.", "여권을 꺼내기 쉬운 곳에 준비해 두세요."],
@@ -96,6 +105,7 @@
   },
   {
     "id": "checkin-bag-drop", "phase": "공항에서", "condition": "always",
+    "helpPhrase": "키오스크 사용을 도와주세요.",
     "title": "셀프 체크인·백드랍",
     "say": "탑승권을 받고 맡길 짐이 있으면 부치세요.",
     "details": ["{checkinInstructions}", "셀프 수하물 위탁을 이용할 수 있는지 현장 안내에서 확인하고, 도움이 필요하면 항공사 직원에게 물어보세요."],
@@ -103,6 +113,7 @@
   },
   {
     "id": "departure-exit", "phase": "공항에서", "condition": "always",
+    "helpPhrase": "출국장 입구를 찾고 있어요.",
     "title": "출국장 선택",
     "say": "{exitAction}",
     "details": ["이동 전에 출국장 운영 여부와 현장 대기 줄을 확인하세요.", "현장 안내 표지판을 따라 입구로 가세요."],
@@ -110,6 +121,7 @@
   },
   {
     "id": "security", "phase": "공항에서", "condition": "always",
+    "helpPhrase": "출국장 입구를 찾고 있어요.",
     "title": "보안검색·출국심사",
     "say": "보안검색을 받고 출국심사를 통과하세요.",
     "details": ["검색대에서는 직원 안내에 따라 짐을 준비하세요.", "출국심사에서 필요한 여권은 꺼내기 쉬운 곳에 두세요."],
@@ -117,6 +129,7 @@
   },
   {
     "id": "duty-free", "phase": "공항에서", "condition": "always",
+    "helpPhrase": "면세품 인도장을 찾고 있어요.",
     "title": "면세품 인도장",
     "say": "찾을 면세품이 있으면 인도장으로 가세요.",
     "details": ["구매 내역에서 인도장 위치와 수령에 필요한 정보를 확인하세요.", "찾을 물건이 없다면 다음 단계로 이동하세요."],
@@ -124,6 +137,7 @@
   },
   {
     "id": "shuttle-train", "phase": "공항에서", "condition": "needsShuttle",
+    "helpPhrase": "탑승동으로 가는 셔틀트레인을 찾고 있어요.",
     "title": "탑승동으로 이동",
     "say": "셔틀트레인을 타고 탑승동으로 이동하세요.",
     "details": ["공항에서 탑승동과 셔틀트레인 표지판을 따라가세요.", "탑승동에 도착하면 전광판에서 게이트를 다시 확인하세요."],
@@ -131,6 +145,7 @@
   },
   {
     "id": "boarding-gate", "phase": "공항에서", "condition": "always",
+    "helpPhrase": "{helpGatePhrase}",
     "title": "탑승 게이트",
     "say": "탑승 게이트로 이동하세요.",
     "details": ["탑승권과 출발 안내 전광판에서 최신 게이트와 탑승 시간을 확인하세요.", "게이트에 도착하면 탑승 안내를 기다리세요."],
@@ -138,6 +153,7 @@
   },
   {
     "id": "arrival-entry", "phase": "도착해서", "condition": "always",
+    "helpPhrase": "입국심사 장소를 찾고 있어요.",
     "title": "도착 후 입국",
     "say": "입국 안내 표지판을 따라가세요.",
     "details": ["여권과 준비한 {entryDocument}을 꺼낼 수 있게 해 두세요.", "입국심사와 수하물 수령, 세관은 현장 안내에 따라 진행하세요."],
@@ -145,6 +161,7 @@
   },
   {
     "id": "esim-enable", "phase": "도착해서", "condition": "hasEsim",
+    "helpPhrase": "휴대폰 인터넷 연결을 도와주세요.",
     "title": "eSIM 켜기",
     "say": "여행용 eSIM을 켜고 데이터 연결을 확인하세요.",
     "details": ["여행용 eSIM 회선을 켜고 모바일 데이터 회선으로 선택하세요.", "여행용 회선의 데이터 로밍을 켜세요.", "{dataSwitchInstructions}", "{esimWarning}"],

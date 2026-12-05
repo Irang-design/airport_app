@@ -153,21 +153,31 @@ async function listDepartures(date, filter) {
   return rows.map(formatFlight).filter((flight) => flight.flightNumber && flight.departureDate === date);
 }
 
-async function readFlight(flightNumber, date, retryMissingTime) {
-  let cached;
+async function readFlightCache(flightNumber, date) {
   try {
     const result = await pool?.query(`
       SELECT flight_data, fetched_at >= now() - interval '5 minutes' AS fresh
       FROM airport_flight_cache WHERE flight_number = $1 AND departure_date = $2
     `, [flightNumber, date]);
-    cached = result?.rows[0];
-    const cachedFlight = cached?.flight_data?.result;
-    if (cached?.fresh && cachedFlight?.available === true
-      && Object.hasOwn(cachedFlight, 'masterFlightNumber')
-      && (!retryMissingTime || cachedFlight.departureTime || cached.flight_data.retriedMissingTime)) return cachedFlight;
+    return result?.rows[0];
   } catch {
     console.warn('운항 정보 캐시를 읽지 못했어요.');
+    return undefined;
   }
+}
+
+async function getCachedFlightInfo(flightNumber, date) {
+  const cached = await readFlightCache(normalizeFlightNumber(flightNumber), date);
+  const flight = cached?.flight_data?.result;
+  return flight?.available ? flight : FLIGHT_UNAVAILABLE;
+}
+
+async function readFlight(flightNumber, date, retryMissingTime) {
+  const cached = await readFlightCache(flightNumber, date);
+  const cachedFlight = cached?.flight_data?.result;
+  if (cached?.fresh && cachedFlight?.available === true
+    && Object.hasOwn(cachedFlight, 'masterFlightNumber')
+    && (!retryMissingTime || cachedFlight.departureTime || cached.flight_data.retriedMissingTime)) return cachedFlight;
 
   const previousGate = cached?.flight_data?.lastKnownGate;
   let result = FLIGHT_UNAVAILABLE;
@@ -291,4 +301,4 @@ async function getDepartureCongestion(value, now = new Date()) {
   return rankDepartureExits(terminal, await cached.rows, now);
 }
 
-module.exports = { dateInSeoul, getFlightInfo, getDepartureCongestion, listDepartures };
+module.exports = { dateInSeoul, getFlightInfo, getCachedFlightInfo, getDepartureCongestion, listDepartures };

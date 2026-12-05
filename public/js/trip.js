@@ -9,7 +9,6 @@ const checklistContainer = document.querySelector('#checklist-items');
 const previous = document.querySelector('#previous');
 const next = document.querySelector('#next');
 const help = document.querySelector('#help');
-const helpDialog = document.querySelector('#help-dialog');
 const status = document.querySelector('#save-status');
 
 const query = new URLSearchParams(window.location.search);
@@ -17,6 +16,7 @@ const token = query.get('k');
 const tripUrl = token && `/api/trips/${encodeURIComponent(token)}`;
 let steps = [];
 let currentStep = 1;
+let canNotifyHelper = false;
 let checkedItems = {};
 let saving = false;
 const checkboxes = new Map();
@@ -72,6 +72,7 @@ function renderStep() {
   note.hidden = !step?.highlight?.note;
   previous.hidden = currentStep === 1;
   next.hidden = !step;
+  help.hidden = !step;
 }
 
 async function saveProgress(stepNumber, checkState) {
@@ -90,6 +91,7 @@ async function saveProgress(stepNumber, checkState) {
       body: JSON.stringify({
         currentStep: stepNumber,
         currentStepId: steps[stepNumber - 1]?.id ?? 'complete',
+        completedStepId: stepNumber === currentStep + 1 ? steps[currentStep - 1]?.id : undefined,
         checklist: checkState,
       }),
     });
@@ -133,7 +135,7 @@ async function loadTrip() {
     }
     if (!response.ok) throw new Error();
     const trip = await response.json();
-    ({ steps, currentStep, checklist: checkedItems } = trip);
+    ({ steps, currentStep, checklist: checkedItems, canNotifyHelper } = trip);
     const flightAlert = document.querySelector('#flight-alert');
     flightAlert.textContent = trip.flightAlerts?.join(' ') ?? '';
     flightAlert.hidden = !flightAlert.textContent;
@@ -142,6 +144,7 @@ async function loadTrip() {
     for (const id of ['progress-label', 'progress', 'controls']) {
       document.getElementById(id).hidden = false;
     }
+    startHelpReplies();
   } catch {
     title.textContent = '여행 정보를 불러올 수 없어요. 다시 시도해 주세요.';
   }
@@ -149,6 +152,13 @@ async function loadTrip() {
 
 previous.addEventListener('click', () => saveProgress(currentStep - 1, checkedItems));
 next.addEventListener('click', () => saveProgress(currentStep + 1, checkedItems));
-help.addEventListener('click', () => helpDialog.showModal());
+const startHelpReplies = setupHelp({
+  button: help,
+  tripUrl,
+  getStep: () => steps[currentStep - 1],
+  getStepById: (id) => steps.find((step) => step.id === id),
+  getStepNumber: () => currentStep,
+  canNotify: () => canNotifyHelper,
+});
 
 loadTrip();
