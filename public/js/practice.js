@@ -1,191 +1,255 @@
 function setupPractice({ getInfo, onComplete, onReturn }) {
   const dialog = document.querySelector('#practice-dialog');
   const heading = document.querySelector('#practice-title');
-  const count = document.querySelector('#practice-count');
   const board = document.querySelector('#practice-board');
   const hint = document.querySelector('#practice-hint');
   const notes = document.querySelector('#practice-notes');
   const status = document.querySelector('#practice-status');
   const restart = document.querySelector('#practice-restart');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const checkinCount = 7;
+  const bagDropCount = 6;
+  let screens = [];
   let index = 0;
-  let korean = false;
+  let substep = false;
   let finished = false;
   let busy = false;
-  let opener;
-  let screens = [];
   let animationTimer;
+  let opener;
 
-  const options = {
-    language: { label: '한국어', action: 'language' },
-    next: { label: '다음', action: 'next' },
-  };
-
-  function makeScreens(info) {
-    const airlines = ['대한항공', '아시아나항공', '제주항공', '진에어', '일본항공'];
+  function practiceScreens(info) {
     const airline = info.airline || '연습 항공사';
+    const choices = [...new Set(['대한항공', '아시아나항공', '제주항공', '진에어', '일본항공', airline])];
     return [
       {
-        title: '체크인 시작하기', say: '한국어를 선택하고 체크인 시작을 누르세요.',
-        tip: '공항 안내판에서 탑승할 항공편의 항공사를 확인하세요.',
-        warning: info.codeshare ? '공동운항편은 키오스크가 안 될 수 있어요. 안 되면 항공사 카운터로 가세요.' : '',
-        buttons: () => korean
-          ? [{ label: '체크인 시작', action: 'next' }]
-          : [options.language, { label: 'English' }, { label: '체크인 시작' }],
+        title: '항공사 고르기',
+        tiles: choices.map((label) => [label, label === airline ? 'next' : null]),
+        say: '탑승할 항공사 이름을 누르세요.',
+        tip: '내 항공사가 화면에 없으면 카운터 직원에게 물어보세요.',
+        warning: info.codeshare && '공동운항편은 키오스크가 안 될 수 있어요. 안 되면 항공사 카운터로 가세요.',
       },
       {
-        title: '항공사 고르기', say: '탑승할 항공사 이름을 눌러 주세요.',
-        tip: '내 항공사가 화면에 없으면 항공사 카운터 직원에게 물어보세요.',
-        buttons: [...new Set([...airlines, airline])].map((label) => ({ label, action: label === airline ? 'next' : null })),
+        title: '언어 고르기', tiles: [['한국어', 'next'], ['English', null]],
+        say: '화면에서 한국어를 고르세요.',
+        tip: '한국어를 선택하면 다음 안내도 한국어로 볼 수 있어요.',
       },
       {
-        title: '여권 올리기', visual: 'passport',
-        say: '여권 사진이 있는 면을 아래로 해서 스캐너에 올려주세요.',
+        title: '예약 찾기', tiles: [['여권으로 찾기', 'next'], ['예약번호로 찾기', null]],
+        say: '여권으로 찾기를 누르세요.',
+        tip: '지원하는 기기에서는 여권을 스캔해 예약을 찾을 수 있어요.',
+      },
+      {
+        title: '여권 올리기', hardware: 'scanner',
+        say: '여권 사진면을 아래로 해서 화면 아래 스캐너에 올려 주세요.',
         tip: '기계에 표시된 여권 방향을 확인하세요.',
-        buttons: [{ label: '여권 올려놓기', action: 'next' }],
       },
       {
-        title: '내 예약 확인하기', display: `${info.maskedTravelerName || '여행자'} · ${info.flightNumber || '연습 편명'}`,
-        say: '이름과 편명을 확인한 뒤 맞으면 눌러 주세요.',
-        tip: '정보가 다르면 진행을 멈추고 항공사 직원에게 문의하세요.',
-        buttons: [{ label: '맞아요', action: 'next' }, { label: '다시 확인' }],
+        title: '여정·좌석 확인', tiles: [['그대로 진행', 'next']],
+        summary: [
+          ['여행자', info.maskedTravelerName || '여행자'],
+          ['편명', info.flightNumber || '연습 편명'],
+          ['목적지', info.destination || '도착 도시'],
+          ['연습 좌석', '18A'],
+        ],
+        say: '편명과 목적지를 확인하고, 좌석은 그대로 두셔도 돼요.',
+        tip: '여정이 다르면 진행을 멈추고 항공사 직원에게 문의하세요.',
       },
       {
-        title: '좌석 확인하기', say: '좌석은 그대로 두셔도 돼요.',
-        tip: '좌석 변경 가능 여부는 항공사와 예약 조건에 따라 달라요.',
-        buttons: [options.next],
-      },
-      {
-        title: '짐에 넣으면 안 되는 물건 확인하기',
-        display: [
-          '보조배터리는 1개당 160Wh 이하로 2개까지 휴대할 수 있어요. 부치는 짐에 넣으면 안 돼요.',
+        title: '위험물 확인', tiles: [['확인했어요', 'next']],
+        reminders: [
+          '보조배터리는 1개당 160Wh 이하로 2개까지 휴대하세요. 부치는 짐에는 넣지 마세요.',
           '일반 라이터는 1개만 몸에 지니세요. 부치는 짐에 넣거나 토치 라이터를 가져가면 안 돼요.',
           '100mL가 넘는 용기의 물이나 화장품은 기내에 들고 탈 수 없어요.',
         ],
-        say: '내 짐에 해당하는 품목이 있는지 확인하세요.',
+        say: '짐에 제한 물품이 있는지 확인하세요.',
         tip: '기내에 들고 갈 액체는 100mL 이하 용기에 담아 1L 투명 지퍼백에 넣으세요.',
-        buttons: [{ label: '확인했어요', action: 'next' }],
       },
       {
-        title: '부칠 짐 개수 고르기', say: '공항에서 부칠 가방의 개수를 골라 보세요.',
-        tip: '기내에 직접 들고 탈 가방은 부칠 짐에 포함하지 않아요.',
-        buttons: [0, 1, 2].map((number) => ({ label: `${number}개`, action: 'next' })),
+        title: '탑승권 출력', hardware: 'slot', paper: '탑승권',
+        say: '탑승권을 꼭 챙기세요. 부칠 짐이 있으면 셀프 백드랍으로 가세요.',
+        tip: '탑승권의 편명과 탑승구를 확인하세요.',
       },
       {
-        title: '탑승권과 짐표 받기', visual: 'tickets',
-        say: '탑승권과 짐표(수하물 태그)가 나와요. 둘 다 챙기세요.',
-        tip: '부칠 짐이 없으면 짐표는 필요 없어요. 기계나 항공사에 따라 짐표는 짐을 부칠 때 받을 수도 있어요.',
-        buttons: [{ label: '챙겼어요 · 셀프 백드랍 연습하기', action: 'next' }],
+        title: '탑승권과 여권 스캔', kind: 'scan-documents', hardware: 'scanner',
+        say: () => substep ? '이번에는 여권 사진면을 스캐너에 대주세요.' : '탑승권 바코드를 스캐너에 대주세요.',
+        tip: '안내에 따라 두 가지를 차례대로 스캔하세요.',
       },
       {
-        title: '탑승권 스캔하기', visual: 'tickets',
-        say: '탑승권 바코드를 스캐너에 대주세요.',
-        tip: '기계에서 여권을 요청하면 여권 사진면도 스캔하세요.',
-        buttons: [{ label: '탑승권 대기', action: 'next' }],
+        title: '벨트 위에 짐 올리기', kind: 'load',
+        say: '가방을 벨트 위에 눕혀서 한 번에 하나씩 올려 주세요.',
+        tip: '끈이 긴 가방은 준비된 바구니에 넣으세요.',
       },
       {
-        title: '벨트 위에 짐 올리기', visual: 'suitcase',
-        say: '가방을 바퀴가 위로 가게 눕혀서 벨트 위에 올려주세요. 손잡이는 넣어주세요.',
-        tip: '가방은 한 번에 하나씩 올리고, 기계에 적힌 방향을 따르세요.',
-        buttons: [{ label: '짐 올려놓기', action: 'next' }],
+        title: '수하물 규정 확인', kind: 'weigh', tiles: [['확인했어요', 'next']],
+        say: '허용량을 넘으면 화면에 안내가 나와요. 그럴 땐 카운터로 가세요.',
+        tip: '무료로 맡길 수 있는 무게는 항공권마다 달라요.',
       },
       {
-        title: '짐 무게 확인하기', display: '연습용 무게 18kg · 통과',
-        say: '무게가 넘으면 화면에 안내가 나와요. 짐을 줄이거나 항공사 카운터로 가면 돼요.',
-        tip: '무료로 부칠 수 있는 무게는 항공권마다 달라요.',
-        buttons: [{ label: '확인했어요', action: 'next' }],
+        title: '수하물 태그 붙이기', kind: 'tag', paper: '수하물 태그',
+        say: '태그를 그림 순서대로 붙여 보세요. 바코드가 잘 보이게 붙이세요.',
+        tip: '붙인 태그가 떨어지지 않게 끝을 눌러 주세요.',
       },
       {
-        title: '가방에 짐표 붙이기', visual: 'tag',
-        say: '그림 순서대로 짐표를 붙여 보세요.',
-        tip: '가방에 붙인 뒤 바코드가 잘 보이는지 확인하세요.',
-        buttons: [{ label: '다 붙였어요', action: 'next' }],
+        title: '짐 보내기', kind: 'send', tiles: [['보내기', 'send']],
+        say: '준비가 끝났다면 보내기를 누르세요.',
+        tip: '벨트가 움직이는 동안 가방과 벨트에 손을 대지 마세요.',
       },
       {
-        title: '짐 보내기', visual: 'belt', say: '확인했다면 보내기를 눌러 주세요.',
-        tip: '벨트가 움직이는 동안 가방이나 벨트를 만지지 마세요.',
-        buttons: [{ label: '보내기', action: 'belt' }],
-      },
-      {
-        title: '짐표 영수증 챙기기', visual: 'receipt',
-        say: '작은 짐표 영수증이 나와요. 짐을 찾을 때 필요하니 꼭 보관하세요.',
-        tip: '짐을 부친 뒤 검사가 끝날 때까지 현장 안내에 따라 근처에서 기다리세요.',
-        buttons: [{ label: '연습 완료하기', action: 'finish' }],
+        title: '확인증 받기', kind: 'receipt', hardware: 'slot', paper: '확인증',
+        say: '작은 확인증이 나와요. 도착해서 짐을 찾을 때까지 보관하세요.',
+        tip: '짐 검사가 끝날 때까지 현장 안내에 따라 근처에서 기다리세요.',
       },
     ];
   }
 
-  function text(tag, value, parent, className) {
+  function node(tag, parent, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
-    element.textContent = value;
+    if (text) element.textContent = text;
     parent.append(element);
     return element;
   }
 
-  function visual(name) {
-    if (name === 'tag') {
-      const illustrated = document.createElement('ol');
-      illustrated.className = 'practice-tags';
-      for (const [icon, label] of [
-        ['🏷️', '짐표 뒷면 스티커 떼기'],
-        ['🧳', '가방 손잡이에 감기'],
-        ['🔗', '끝끼리 붙이기'],
-      ]) {
-        const item = document.createElement('li');
-        text('span', icon, item, 'practice-icon').setAttribute('aria-hidden', 'true');
-        text('span', label, item);
-        illustrated.append(item);
-      }
-      board.append(illustrated);
-    } else if (name) {
-      const icons = { passport: '🛂', tickets: '🎫', suitcase: '🧳', belt: '🧳', receipt: '🧾' };
-      const illustration = text('div', '', board, `practice-visual practice-visual-${name}`);
-      text('span', icons[name], illustration);
-      illustration.setAttribute('aria-hidden', 'true');
+  function button(parent, label, action, className, spotlight = false) {
+    const frame = spotlight ? node('div', parent, 'kiosk-spotlight') : parent;
+    if (spotlight) {
+      node('span', frame, 'kiosk-callout', '👆 여기를 누르세요').setAttribute('aria-hidden', 'true');
+    }
+    const control = node('button', frame, className, label);
+    control.type = 'button';
+    control.dataset.practiceAction = action || '';
+    return control;
+  }
+
+  function hardware(parent, className, label, action) {
+    const target = action
+      ? button(parent, '', action, className, true)
+      : node('div', parent, className);
+    if (action) target.setAttribute('aria-label', label);
+    else target.setAttribute('aria-hidden', 'true');
+    return target;
+  }
+
+  function tagInstructions(parent) {
+    const list = node('ol', parent, 'kiosk-tag-steps');
+    for (const [kind, label] of [
+      ['peel', '뒷면 스티커 떼기'], ['loop', '손잡이에 감기'], ['join', '끝끼리 붙이기'],
+    ]) {
+      const item = node('li', list);
+      node('span', item, `kiosk-tag-diagram kiosk-tag-${kind}`).setAttribute('aria-hidden', 'true');
+      node('span', item, '', label);
     }
   }
 
-  function render() {
+  function touchScreen(parent, screen, stepLabel) {
+    const bezel = node('div', parent, 'kiosk-bezel');
+    const touch = node('div', bezel, 'kiosk-touch');
+    node('p', touch, 'kiosk-screen-counter', stepLabel);
+    node('p', touch, 'kiosk-screen-title', screen.title);
+    if (screen.summary) {
+      const summary = node('dl', touch, 'kiosk-summary');
+      for (const [key, value] of screen.summary) {
+        node('dt', summary, '', key);
+        node('dd', summary, '', value);
+      }
+    }
+    if (screen.reminders) {
+      const reminders = node('ul', touch, 'kiosk-reminders');
+      for (const line of screen.reminders) node('li', reminders, '', line);
+    }
+    if (screen.kind === 'tag') tagInstructions(touch);
+    const tiles = screen.kind === 'tag' && substep ? [['다 붙였어요', 'next']] : screen.tiles;
+    if (tiles?.length) {
+      const grid = node('div', touch, 'kiosk-tiles');
+      for (const [label, intent] of tiles) button(grid, label, intent, 'kiosk-tile', Boolean(intent));
+    }
+    const nav = node('div', touch, 'kiosk-nav');
+    button(nav, '이전', 'back', 'kiosk-nav-button').disabled = index === 0;
+    button(nav, '취소', 'cancel', 'kiosk-nav-button');
+  }
+
+  function buildMachine(screen, stepLabel) {
+    const bagDrop = index >= checkinCount;
+    const machine = node('div', board, bagDrop ? 'kiosk-scene kiosk-scene-bag' : 'kiosk-scene');
+    const body = node('div', machine, 'kiosk-body');
+    touchScreen(body, screen, stepLabel);
+    const lower = node('div', body, 'kiosk-lower');
+    const scanAction = screen.hardware === 'scanner'
+      ? screen.kind === 'scan-documents' && !substep ? 'scan-ticket' : 'scan-passport' : null;
+    const scanner = hardware(lower, 'kiosk-scanner', scanAction === 'scan-ticket' ? '탑승권 바코드 스캔' : '여권 사진면을 스캐너에 올리기', scanAction);
+    node('span', scanner, 'kiosk-light').setAttribute('aria-hidden', 'true');
+    node('span', scanner, 'kiosk-scanner-label', '스캐너');
+    node('span', scanner, 'kiosk-scan-object').setAttribute('aria-hidden', 'true');
+    const printAction = screen.hardware === 'slot' ? bagDrop ? 'finish' : 'next' : null;
+    const slot = hardware(lower, 'kiosk-slot', `${screen.paper || '인쇄물'} 챙기기`, printAction);
+    node('span', slot, 'kiosk-slot-opening');
+    node('span', slot, 'kiosk-slot-label', bagDrop ? screen.kind === 'receipt' ? '확인증 출력' : '태그 출력' : '탑승권 출력');
+    if (screen.paper) {
+      const paper = node('span', slot, 'kiosk-paper', screen.paper);
+      node('span', paper, 'kiosk-barcode').setAttribute('aria-hidden', 'true');
+    }
+    if (bagDrop) {
+      const platform = node('div', machine, 'kiosk-platform');
+      const scale = node('div', platform, 'kiosk-scale');
+      node('span', scale, 'kiosk-scale-label', '연습용 무게');
+      const bagPresent = ['weigh', 'tag', 'send'].includes(screen.kind);
+      node('span', scale, screen.kind === 'weigh' ? 'kiosk-digits kiosk-weighing' : 'kiosk-digits',
+        bagPresent ? '18.4 kg' : '––.– kg');
+      const beltAction = screen.kind === 'load' ? 'place-bag' : screen.kind === 'tag' && !substep ? 'attach-tag' : null;
+      const belt = hardware(platform, 'kiosk-belt', beltAction === 'attach-tag' ? '가방 손잡이에 태그 붙이기' : '벨트 위에 가방 올리기', beltAction);
+      node('span', belt, 'kiosk-belt-opening');
+      const suitcase = node('span', belt, bagPresent ? 'kiosk-suitcase kiosk-bag-present' : 'kiosk-suitcase');
+      if ((screen.kind === 'tag' && substep) || screen.kind === 'send') suitcase.classList.add('kiosk-tag-attached');
+      node('span', belt, 'kiosk-belt-label', '수하물 벨트');
+    }
+    node('div', machine, 'kiosk-dim').setAttribute('aria-hidden', 'true');
+  }
+
+  function render({ preserveScroll = false } = {}) {
+    const offset = dialog.scrollTop;
     board.replaceChildren();
     notes.replaceChildren();
     hint.textContent = '';
     status.textContent = '';
-    restart.disabled = busy;
+    heading.classList.toggle('visually-hidden', !finished);
     if (finished) {
       heading.textContent = '연습 완료!';
-      count.textContent = '';
-      text('p', '공항에서도 똑같이 하면 돼요. 막히면 언제든 [도와줘]를 누르세요.', board);
-      addButton(board, { label: '체크리스트로 돌아가기', action: 'return' });
+      node('p', board, '', '공항에서도 똑같이 하면 돼요. 막히면 언제든 [도와줘]를 누르세요.');
+      button(board, '체크리스트로 돌아가기', 'return', 'next');
     } else {
       const screen = screens[index];
+      const stepLabel = index < checkinCount
+        ? `셀프 체크인 · ${index + 1}/${checkinCount}`
+        : `셀프 백드랍 · ${index - checkinCount + 1}/${bagDropCount}`;
       heading.textContent = screen.title;
-      count.textContent = index < 8 ? `셀프 체크인 · ${index + 1}/8` : `셀프 백드랍 · ${index - 7}/6`;
-      if (screen.warning) text('p', screen.warning, board, 'highlight');
-      visual(screen.visual);
-      for (const line of [screen.display].flat().filter(Boolean)) text('p', line, board);
-      const buttons = document.createElement('div');
-      buttons.className = 'practice-buttons';
-      text('span', '👆 여기를 누르세요', buttons, 'practice-callout');
-      for (const option of typeof screen.buttons === 'function' ? screen.buttons() : screen.buttons) {
-        addButton(buttons, option);
-      }
-      board.append(buttons);
-      text('p', screen.say, notes, 'action');
-      text('p', `실제 공항에서는 ${screen.tip}`, notes);
+      buildMachine(screen, stepLabel);
+      if (screen.warning) node('p', notes, 'highlight', screen.warning);
+      node('p', notes, 'action', typeof screen.say === 'function' ? screen.say() : screen.say);
+      node('p', notes, '', `실제 공항에서는 ${screen.tip}`);
     }
     heading.focus({ preventScroll: true });
-    dialog.scrollTop = 0;
+    dialog.scrollTop = preserveScroll ? offset : 0;
   }
 
-  function addButton(parent, { label, action }) {
-    const button = text('button', label, parent, action ? 'next practice-target' : 'previous');
-    button.type = 'button';
-    button.dataset.practiceAction = action || '';
+  function advance() {
+    index++;
+    substep = false;
+    render();
+  }
+
+  function animatePart(control, className, callback) {
+    busy = true;
+    control.classList.add(className);
+    animationTimer = setTimeout(() => {
+      animationTimer = undefined;
+      busy = false;
+      if (dialog.open) callback();
+    }, reducedMotion.matches ? 80 : 850);
   }
 
   function wrongPlace() {
     hint.textContent = '괜찮아요. 반짝이는 버튼을 눌러보세요.';
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!reducedMotion.matches) {
       board.animate?.([
         { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' },
       ], { duration: 230 });
@@ -194,50 +258,53 @@ function setupPractice({ getInfo, onComplete, onReturn }) {
 
   board.addEventListener('click', async (event) => {
     if (busy) return;
-    const action = event.target.closest('button')?.dataset.practiceAction;
-    if (!action) return wrongPlace();
-    if (action === 'return') {
-      busy = true;
-      const saved = await onReturn();
-      busy = false;
-      if (saved) dialog.close();
-      else if (dialog.open) status.textContent = '체크리스트를 열지 못했어요. 다시 눌러 주세요.';
-      return;
-    }
-    if (action === 'finish') {
-      busy = true;
-      status.textContent = '연습 완료를 저장하고 있어요…';
-      const saved = await onComplete();
-      busy = false;
-      if (!dialog.open) return;
-      if (!saved) {
-        status.textContent = '완료를 저장하지 못했어요. 다시 눌러 주세요.';
-        return;
-      }
-      finished = true;
-    } else if (action === 'belt') {
-      busy = true;
-      board.querySelector('.practice-visual-belt').classList.add('practice-belt-moving');
-      animationTimer = setTimeout(() => {
-        animationTimer = undefined;
+    const control = event.target.closest('button');
+    switch (control?.dataset.practiceAction) {
+      case 'next': advance(); break;
+      case 'back':
+        index--;
+        substep = false;
+        render();
+        break;
+      case 'cancel': dialog.close(); break;
+      case 'scan-ticket':
+        animatePart(control, 'kiosk-scanning-ticket', () => { substep = true; render({ preserveScroll: true }); });
+        break;
+      case 'scan-passport': animatePart(control, 'kiosk-scanning-passport', advance); break;
+      case 'place-bag': animatePart(control, 'kiosk-loading', advance); break;
+      case 'attach-tag':
+        animatePart(control, 'kiosk-tagging', () => { substep = true; render({ preserveScroll: true }); });
+        break;
+      case 'send': animatePart(board.querySelector('.kiosk-belt'), 'kiosk-sending', advance); break;
+      case 'finish':
+      case 'return': {
+        const returning = control.dataset.practiceAction === 'return';
+        busy = true;
+        if (!returning) status.textContent = '연습 완료를 저장하고 있어요…';
+        const saved = await (returning ? onReturn() : onComplete());
         busy = false;
-        index++;
-        if (dialog.open) render();
-      }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 150 : 850);
-      return;
-    } else if (action === 'language') {
-      korean = true;
-    } else {
-      index++;
+        if (!dialog.open) break;
+        if (!saved) {
+          status.textContent = returning ? '체크리스트를 열지 못했어요. 다시 눌러 주세요.'
+            : '완료를 저장하지 못했어요. 다시 눌러 주세요.';
+        } else if (returning) {
+          dialog.close();
+          document.querySelector('#step-title').focus();
+        } else {
+          finished = true;
+          render();
+        }
+        break;
+      }
+      default: wrongPlace();
     }
-    render();
   });
 
   function reset() {
     index = 0;
-    korean = false;
+    substep = false;
     finished = false;
-    screens = makeScreens(getInfo());
+    screens = practiceScreens(getInfo());
     render();
   }
 
@@ -250,9 +317,9 @@ function setupPractice({ getInfo, onComplete, onReturn }) {
     }
     if (opener?.isConnected && !opener.closest('[hidden]')) opener.focus();
   });
-  return (button) => {
+  return (control) => {
     if (dialog.open || busy) return;
-    opener = button;
+    opener = control;
     dialog.showModal();
     reset();
   };

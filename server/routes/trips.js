@@ -155,6 +155,7 @@ router.get('/:travelerToken', async (req, res) => {
     practice: {
       airline: airline || trip.airline || '',
       flightNumber: operatingFlightNumber,
+      destination: trip.arrivalCity || '',
       maskedTravelerName: firstInitial ? `${firstInitial}**` : '여행자',
       codeshare: operatingFlightNumber !== trip.flightNumber,
     },
