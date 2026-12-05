@@ -89,7 +89,7 @@ router.param('travelerToken', async (req, res, next, token) => {
       to_char(departure_date, 'YYYY-MM-DD') AS "departureDate",
       arrival_city AS "arrivalCity", arrival_country AS "arrivalCountry",
       phone_type AS "phoneType", checklist, current_step AS "currentStep",
-      current_step_id AS "currentStepId",
+      current_step_id AS "currentStepId", duty_free_purchase AS "dutyFreePurchase",
       helper_name AS "helperName", helper_contact AS "helperContact"
     FROM trips LEFT JOIN trip_helpers ON trip_helpers.trip_id = trips.id WHERE traveler_token_hash = $1
   `, [hashToken(token)]);
@@ -129,8 +129,8 @@ router.get('/:travelerToken', async (req, res) => {
     ? await getDepartureCongestion(flight.terminal, now)
     : { pending: departureAt ? untilDeparture > 0 : trip.departureDate >= dateInSeoul(now) };
   const steps = generateSteps({ ...trip, departureAt }, { ...flight, congestion });
-  const cards = steps.map(({ id, title, say, highlight, extraHighlight }) =>
-    ({ id, title, say, highlight, extraHighlight }));
+  const cards = steps.map(({ id, title, say, highlight, extraHighlight, purchase }) =>
+    ({ id, title, say, highlight, extraHighlight, ...(purchase && { purchase }) }));
   await pool.query(`
     UPDATE trips SET traveler_cards = $2 WHERE id = $1 AND traveler_cards IS DISTINCT FROM $2::jsonb
   `, [trip.id, JSON.stringify(cards)]);
@@ -144,6 +144,7 @@ router.get('/:travelerToken', async (req, res) => {
   res.json({
     steps: steps.map((step) => ({ ...step, help: stepHelp(trip, flight, step) })),
     checklist: trip.checklist,
+    dutyFreePurchase: trip.dutyFreePurchase,
     currentStep: currentStepNumber(trip, steps),
     canNotifyHelper: hasHelper(trip),
     flightAlerts,
@@ -228,7 +229,7 @@ router.post('/:travelerToken/help-requests/:requestId/seen', async (req, res) =>
 });
 
 router.post('/:travelerToken/progress', async (req, res) => {
-  const { currentStep, currentStepId, checklist, completedStepId } = req.body ?? {};
+  const { currentStep, currentStepId, checklist, completedStepId, dutyFreePurchase } = req.body ?? {};
   const { trip } = req;
   // A saved step ID refers to the itinerary the traveler saw, even after a flight refresh.
   const steps = currentStepId === undefined
@@ -252,16 +253,22 @@ router.post('/:travelerToken/progress', async (req, res) => {
   const completedId = completedStepId && [steps, shuttleSteps].some((cards) =>
     idAtStep(cards) === savedId && cards[currentStep - 2]?.id === completedStepId)
     ? completedStepId : null;
+  if (dutyFreePurchase !== undefined && (typeof dutyFreePurchase !== 'boolean'
+    || (dutyFreePurchase ? savedId !== 'duty-free' : completedId !== 'duty-free'))) {
+    return res.status(400).json({ error: '면세품 선택을 다시 확인해 주세요.' });
+  }
 
   const result = await pool.query(`
     UPDATE trips
     SET checklist = $1, current_step = $2, current_step_id = $3,
       completed_steps = CASE WHEN $5::text IS NOT NULL AND NOT ($5 = ANY(completed_steps))
-        THEN array_append(completed_steps, $5) ELSE completed_steps END
+        THEN array_append(completed_steps, $5) ELSE completed_steps END,
+      duty_free_purchase = COALESCE($6::boolean, duty_free_purchase)
     WHERE id = $4
-  `, [JSON.stringify(checklist), currentStep, savedId, trip.id, completedId]);
+    RETURNING duty_free_purchase AS "dutyFreePurchase"
+  `, [JSON.stringify(checklist), currentStep, savedId, trip.id, completedId, dutyFreePurchase ?? null]);
   return result.rowCount
-    ? res.json({ checklist, currentStep })
+    ? res.json({ checklist, currentStep, dutyFreePurchase: result.rows[0].dutyFreePurchase })
     : res.status(404).json({ error: '여행 정보를 찾을 수 없어요' });
 });
 

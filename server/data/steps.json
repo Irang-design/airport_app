@@ -1,5 +1,6 @@
 {
   "messages": {
+    "codeshareCheckin": "공동운항편은 키오스크가 안 될 수 있어요. 안 되면 항공사 카운터로 가세요.",
     "helpTerminal": "{terminal}으로 가는 길을 찾고 있어요.",
     "helpTerminalUnknown": "출발 터미널로 가는 길을 찾고 있어요.",
     "helpGate": "{gate}번 탑승구를 찾고 있어요.",
@@ -24,6 +25,12 @@
     "preparationWithEsim": "eSIM 설치와 도착 국가 입국 준비",
     "preparationWithoutEsim": "도착 국가 입국 준비",
     "esimWarning": "잘 안 돼도 eSIM을 삭제하지 마세요. 다시 설치가 안 될 수 있어요."
+  },
+  "dutyFreeFloors": {
+    "T1": ["3층: 면세점, 환전, 탑승구", "4층: 라운지, 면세품 인도장, 푸드코트"],
+    "T2": ["3층: 면세점, 환전, 탑승구, 면세품 인도장", "4층: 라운지, 푸드코트"],
+    "unknown": ["3층: 면세점, 환전, 탑승구", "4층: 라운지, 푸드코트", "면세품 인도장 위치는 교환권에서 확인하세요."],
+    "source": "인천국제공항공사 층별 안내"
   },
   "phones": {
     "iphone": {
@@ -66,6 +73,7 @@
       { "id": "esim", "label": "eSIM 설치", "condition": "hasEsim" },
       { "id": "entry", "label": "{entryTitle}" },
       { "id": "insurance", "label": "여행자 보험 가입" },
+      { "id": "power-bank", "label": "보조배터리는 2개까지, 부치는 짐에 넣지 않기" },
       { "id": "money", "label": "환전·트래블카드 준비" }
     ]
   },
@@ -96,6 +104,7 @@
   },
   {
     "id": "checkin-counter", "phase": "공항에서", "condition": "always",
+    "floor": "3F",
     "helpPhrase": "체크인 카운터를 찾고 있어요.",
     "title": "체크인 카운터 찾기",
     "say": "출발층에서 탑승할 항공편의 체크인 카운터를 찾으세요.",
@@ -105,10 +114,11 @@
   },
   {
     "id": "checkin-bag-drop", "phase": "공항에서", "condition": "always",
+    "floor": "3F",
     "helpPhrase": "키오스크 사용을 도와주세요.",
     "title": "셀프 체크인·백드랍",
     "say": "탑승권을 받고 맡길 짐이 있으면 부치세요.",
-    "details": ["{checkinInstructions}", "셀프 수하물 위탁을 이용할 수 있는지 현장 안내에서 확인하고, 도움이 필요하면 항공사 직원에게 물어보세요."],
+    "details": ["{checkinInstructions}", "{codeshareCheckin}", "셀프 수하물 위탁을 이용할 수 있는지 현장 안내에서 확인하고, 도움이 필요하면 항공사 직원에게 물어보세요."],
     "highlight": { "label": "{checkinHighlightLabel}", "value": "{checkinHighlightValue}" }
   },
   {
@@ -121,6 +131,7 @@
   },
   {
     "id": "security", "phase": "공항에서", "condition": "always",
+    "floor": "3F",
     "helpPhrase": "출국장 입구를 찾고 있어요.",
     "title": "보안검색·출국심사",
     "say": "보안검색을 받고 출국심사를 통과하세요.",
@@ -129,11 +140,23 @@
   },
   {
     "id": "duty-free", "phase": "공항에서", "condition": "always",
+    "floor": "4F",
+    "showDutyFreeFloors": true,
     "helpPhrase": "면세품 인도장을 찾고 있어요.",
-    "title": "면세품 인도장",
-    "say": "찾을 면세품이 있으면 인도장으로 가세요.",
-    "details": ["구매 내역에서 인도장 위치와 수령에 필요한 정보를 확인하세요.", "찾을 물건이 없다면 다음 단계로 이동하세요."],
-    "highlight": { "label": "구매 내역에서 확인할 것", "value": "인도장 위치" }
+    "title": "면세품 찾기",
+    "say": "인터넷면세점이나 시내면세점에서 미리 산 물건이 있나요?",
+    "details": [],
+    "purchase": {
+      "say": "{dutyFreePickupAction}",
+      "details": ["교환권에서 이용할 인도장 위치를 확인하세요."],
+      "highlight": { "label": "손에 준비할 것", "value": "교환권(문자·앱), 여권, 탑승권" },
+      "extraHighlight": { "label": "팁", "value": "줄이 길 수 있으니 탑승구로 가기 전에 먼저 들르세요." }
+    },
+    "pickupByTerminal": {
+      "T1": { "floor": "4F", "say": "출국심사를 마치고 4층 면세구역의 면세품 인도장으로 가세요." },
+      "T2": { "floor": "3F", "say": "출국심사를 마치고 3층 면세구역의 면세품 인도장으로 가세요." },
+      "unknown": { "say": "출국심사를 마치고 교환권에 적힌 면세품 인도장으로 가세요." }
+    }
   },
   {
     "id": "shuttle-train", "phase": "공항에서", "condition": "needsShuttle",
@@ -145,6 +168,8 @@
   },
   {
     "id": "boarding-gate", "phase": "공항에서", "condition": "always",
+    "floor": "3F",
+    "showDutyFreeFloors": true,
     "helpPhrase": "{helpGatePhrase}",
     "title": "탑승 게이트",
     "say": "탑승 게이트로 이동하세요.",

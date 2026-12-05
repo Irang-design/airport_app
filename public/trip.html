@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#ffffff">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항 · 여행 안내</title>
-    <link rel="stylesheet" href="/css/styles.css?v=7">
-    <script src="/js/help.js?v=7" defer></script>
-    <script src="/js/trip.js?v=7" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=8">
+    <script src="/js/help.js?v=8" defer></script>
+    <script src="/js/trip.js?v=8" defer></script>
   </head>
   <body>
     <main class="trip">
@@ -45,6 +45,15 @@
           <p id="extra-highlight-label"></p>
           <p id="extra-highlight-value"></p>
         </div>
+        <div class="duty-free-choice" id="duty-free-choice" hidden>
+          <button class="next" id="duty-free-yes" type="button">있어요</button>
+          <button class="previous" id="duty-free-no" type="button">없어요</button>
+        </div>
+        <div class="airport-map" id="airport-map" hidden>
+          <a class="setup-open" id="airport-map-link" target="_blank" rel="noopener noreferrer">🗺️ 공항 지도 보기</a>
+          <p class="highlight-note" id="airport-map-floor" hidden></p>
+        </div>
+        <aside class="floor-info" id="duty-free-floors" aria-label="면세구역 층별 안내" hidden></aside>
         <fieldset id="checklist" hidden>
           <legend class="visually-hidden">출발 전 준비 항목</legend>
           <div id="checklist-items"></div>
@@ -74,7 +83,7 @@
       <div id="help-content" class="help-content" hidden></div>
       <p id="help-status" role="status"></p>
       <form method="dialog">
-        <button class="next">닫기</button>
+        <button class="previous">닫기</button>
       </form>
     </dialog>
     <template id="ask-guide-template">

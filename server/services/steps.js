@@ -1,4 +1,5 @@
-const { steps: templates, messages, phones, entry } = require('../data/steps.json');
+const { steps: templates, messages, phones, entry, dutyFreeFloors } = require('../data/steps.json');
+const { maps } = require('../data/airport-reference.json');
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
@@ -28,7 +29,10 @@ function generateSteps(trip, airportInfo = {}) {
   const recommendedExit = recommendation
     ? messages.exitRecommendation.replace('{exitNumber}', recommendation.exitNumber).replace('{waiting}', recommendation.waiting)
     : congestion?.pending ? messages.exitPending : messages.exitUnavailable;
-  const firstTerminal = /^(?:1|T1|(?:인천(?:국제)?공항\s*)?제?\s*1\s*여객터미널)$/i.test(terminal);
+  const firstTerminal = /^(?:1|T1|P01|(?:인천(?:국제)?공항\s*)?제?\s*1\s*여객터미널)$/i.test(terminal);
+  const secondTerminal = /^(?:2|T2|P03|(?:인천(?:국제)?공항\s*)?제?\s*2\s*여객터미널)$/i.test(terminal);
+  const terminalKey = firstTerminal ? 'T1' : secondTerminal ? 'T2' : 'unknown';
+  const mapUrl = maps[terminalKey];
   const conditions = {
     always: true,
     hasEsim: Boolean(phone),
@@ -41,6 +45,7 @@ function generateSteps(trip, airportInfo = {}) {
     flightNumber: trip.flightNumber,
     operatingFlightNumber,
     codeshareNotice,
+    codeshareCheckin: codeshareNotice ? messages.codeshareCheckin : '',
     checkinInstructions: bookingRef ? messages.checkinByReference : '',
     checkinHighlightLabel: bookingRef ? messages.checkinReferenceLabel : messages.checkinPassportLabel,
     checkinHighlightValue: bookingRef || messages.checkinByPassport,
@@ -77,6 +82,17 @@ function generateSteps(trip, airportInfo = {}) {
     details: step.details.map(fill).filter(Boolean),
     highlight: renderHighlight(step.highlight),
     extraHighlight: renderHighlight(step.extraHighlight),
+    ...(step.pickupByTerminal
+      ? { floor: step.pickupByTerminal[terminalKey].floor }
+      : step.floor && { floor: step.floor }),
+    ...(step.phase === '공항에서' && mapUrl && { mapUrl }),
+    ...(step.showDutyFreeFloors && { dutyFreeFloors: {
+      lines: dutyFreeFloors[terminalKey], source: dutyFreeFloors.source,
+    } }),
+    ...(step.purchase && { purchase: {
+      ...step.purchase,
+      say: step.purchase.say.replace('{dutyFreePickupAction}', () => step.pickupByTerminal[terminalKey].say),
+    } }),
     ...(step.checklist && {
       checklist: step.checklist.filter(({ condition }) => conditions[condition ?? 'always'])
         .map(({ id, label }) => ({ id, label: fill(label) })),
@@ -84,4 +100,8 @@ function generateSteps(trip, airportInfo = {}) {
   }));
 }
 
-module.exports = { generateSteps };
+function presentStep(step, dutyFreePurchase) {
+  return step?.purchase && dutyFreePurchase === true ? { ...step, ...step.purchase } : step;
+}
+
+module.exports = { generateSteps, presentStep };

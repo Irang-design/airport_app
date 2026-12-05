@@ -1,7 +1,7 @@
 const { createHash } = require('node:crypto');
 const express = require('express');
 const pool = require('../db');
-const { generateSteps } = require('../services/steps');
+const { generateSteps, presentStep } = require('../services/steps');
 const { getFlightInfo, getCachedFlightInfo } = require('../services/airport');
 const { currentStepNumber, effectiveDeparture, flightIdentity } = require('../services/trip-view');
 const { replyOptions, validRequestId } = require('../services/help');
@@ -20,7 +20,8 @@ router.param('helperToken', async (req, res, next, token) => {
     SELECT trips.id, traveler_name AS "travelerName", flight_number AS "flightNumber", airline,
       departure_at AS "departureAt", to_char(departure_date, 'YYYY-MM-DD') AS "departureDate",
       arrival_country AS "arrivalCountry", phone_type AS "phoneType", current_step AS "currentStep",
-      current_step_id AS "currentStepId", completed_steps AS "completedSteps", traveler_cards AS "travelerCards"
+      current_step_id AS "currentStepId", completed_steps AS "completedSteps", traveler_cards AS "travelerCards",
+      duty_free_purchase AS "dutyFreePurchase"
     FROM trip_helpers JOIN trips ON trips.id = trip_helpers.trip_id
     WHERE trip_helpers.token_hash = $1
   `, [createHash('sha256').update(token).digest('hex')]);
@@ -37,8 +38,9 @@ router.get('/:helperToken', async (req, res) => {
     pool.query(`
       SELECT id, step_number AS "stepNumber", step_id AS "stepId",
         step_title AS "stepTitle", created_at AS "createdAt",
-        reply_code AS "replyCode", reply_text AS "replyText"
-      FROM help_requests WHERE trip_id = $1 AND (acknowledged_at IS NULL OR reply_code IS NOT NULL)
+        reply_code AS "replyCode", reply_text AS "replyText",
+        acknowledged_at IS NOT NULL AS processed
+      FROM help_requests WHERE trip_id = $1
       ORDER BY (acknowledged_at IS NULL) DESC, created_at DESC, id DESC
     `, [trip.id]),
   ]);
@@ -51,7 +53,7 @@ router.get('/:helperToken', async (req, res) => {
   res.json({
     travelerName: trip.travelerName || '여행자',
     currentStep,
-    currentCard: steps[currentStep - 1] ?? null,
+    currentCard: presentStep(steps[currentStep - 1], trip.dutyFreePurchase) ?? null,
     replyOptions,
     flight: {
       flightNumber: trip.flightNumber,
@@ -67,9 +69,9 @@ router.get('/:helperToken', async (req, res) => {
       status: currentStep === index + 1 ? 'current'
         : complete.has(id) || index + 1 < currentStep ? 'complete' : 'upcoming',
     })),
-    requests: requests.map(({ id, stepNumber, stepId, stepTitle, createdAt, replyCode, replyText }) => ({
+    requests: requests.map(({ id, stepNumber, stepId, stepTitle, createdAt, replyCode, replyText, processed }) => ({
       id, stepNumber, stepTitle: stepTitle ?? steps.find((step) => step.id === stepId)?.title ?? '여행 안내',
-      createdAt, replyCode, replyText,
+      createdAt, replyCode, replyText, processed,
     })),
   });
 });
@@ -81,15 +83,39 @@ router.post('/:helperToken/requests/:requestId/reply', express.json({ limit: '4k
   }
   const option = replyOptions.find(({ code }) => code === req.body?.code);
   if (!option) return res.status(400).json({ error: '답장을 선택해 주세요.' });
-  const { rows: [request] } = await pool.query(`
-    UPDATE help_requests SET acknowledged_at = COALESCE(acknowledged_at, now()),
-      reply_code = COALESCE(reply_code, $3), reply_text = COALESCE(reply_text, $4)
-    WHERE id = $1 AND trip_id = $2
-    RETURNING reply_code AS code
-  `, [requestId, req.trip.id, option.code, option.text]);
-  if (!request) return res.status(404).json({ error: '도움 요청을 찾을 수 없어요.' });
-  if (request.code !== option.code) return res.status(409).json({ error: '이미 답장한 요청이에요.' });
-  return res.status(204).end();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Serialize replies for the same trip so a collapsed request cannot acquire a second reply.
+    await client.query('SELECT trip_id FROM trip_helpers WHERE trip_id = $1 FOR UPDATE', [req.trip.id]);
+    const { rows: [request] } = await client.query(`
+      SELECT reply_code AS code, acknowledged_at AS acknowledged
+      FROM help_requests WHERE id = $1 AND trip_id = $2
+    `, [requestId, req.trip.id]);
+    if (!request || (request.acknowledged && request.code !== option.code)) {
+      await client.query('ROLLBACK');
+      return request
+        ? res.status(409).json({ error: '이미 처리된 요청이에요.' })
+        : res.status(404).json({ error: '도움 요청을 찾을 수 없어요.' });
+    }
+    await client.query(`
+      UPDATE help_requests AS pending
+      SET acknowledged_at = now(),
+        reply_code = CASE WHEN pending.id = selected.id THEN $3 ELSE NULL END,
+        reply_text = CASE WHEN pending.id = selected.id THEN $4 ELSE NULL END
+      FROM help_requests AS selected
+      WHERE selected.id = $1 AND selected.trip_id = $2 AND pending.trip_id = selected.trip_id
+        AND (pending.created_at, pending.id) <= (selected.created_at, selected.id)
+        AND pending.acknowledged_at IS NULL
+    `, [requestId, req.trip.id, option.code, option.text]);
+    await client.query('COMMIT');
+    return res.status(204).end();
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 });
 
 module.exports = router;

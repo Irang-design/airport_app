@@ -1,4 +1,8 @@
 {
+  "maps": {
+    "T1": "https://www.airport.kr/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=P01",
+    "T2": "https://www.airport.kr/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=P03"
+  },
   "departure": [
     {
       "text": "인천공항 고객센터",

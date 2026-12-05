@@ -223,8 +223,13 @@ function setupHelp({ button, askButton, tripUrl, getStep, getStepById, getStepNu
     }
     visibleReply = nextReply;
     replyBanner.hidden = !nextReply;
-    const message = nextReply
-      ? `${replyState.helperName ? `${replyState.helperName}님이` : '도우미가'} 확인했어요: ${nextReply.text}` : '';
+    const sender = replyState.helperName ? `${replyState.helperName}님이` : '도우미가';
+    const messages = {
+      call: '곧 전화할 거예요',
+      staff: '직원에게 이 화면을 보여주래요',
+      continue: '잘하고 있대요. 다음 단계로 가세요',
+    };
+    const message = nextReply ? `${sender} ${messages[nextReply.code] ?? nextReply.text}` : '';
     if (replyMessage.textContent !== message) replyMessage.textContent = message;
     replyStaff.hidden = nextReply?.code !== 'staff' || !(getStepById(nextReply.stepId) ?? getStep())?.help;
   }

@@ -11,6 +11,13 @@ const next = document.querySelector('#next');
 const help = document.querySelector('#help');
 const ask = document.querySelector('#trip-ask');
 const status = document.querySelector('#save-status');
+const purchaseChoice = document.querySelector('#duty-free-choice');
+const purchaseYes = document.querySelector('#duty-free-yes');
+const purchaseNo = document.querySelector('#duty-free-no');
+const map = document.querySelector('#airport-map');
+const mapLink = document.querySelector('#airport-map-link');
+const mapFloor = document.querySelector('#airport-map-floor');
+const dutyFreeFloors = document.querySelector('#duty-free-floors');
 
 const query = new URLSearchParams(window.location.search);
 const token = query.get('k');
@@ -19,6 +26,7 @@ let steps = [];
 let currentStep = 1;
 let canNotifyHelper = false;
 let checkedItems = {};
+let dutyFreePurchase = null;
 let saving = false;
 const checkboxes = new Map();
 
@@ -49,7 +57,9 @@ function renderHighlight(id, value) {
 }
 
 function renderStep() {
-  const step = steps[currentStep - 1];
+  const base = steps[currentStep - 1];
+  const choosing = Boolean(base?.purchase && dutyFreePurchase !== true);
+  const step = base?.purchase && dutyFreePurchase === true ? { ...base, ...base.purchase } : base;
   const stepNumber = Math.min(currentStep, steps.length);
   group.textContent = step?.phase ?? '완료';
   progressText.textContent = `${stepNumber} / ${steps.length}단계`;
@@ -71,13 +81,26 @@ function renderStep() {
   const note = document.querySelector('#highlight-note');
   note.textContent = step?.highlight?.note ?? '';
   note.hidden = !step?.highlight?.note;
+  purchaseChoice.hidden = !choosing;
+  map.hidden = !step?.mapUrl;
+  if (step?.mapUrl) mapLink.href = step.mapUrl;
+  else mapLink.removeAttribute('href');
+  mapFloor.hidden = !step?.floor;
+  mapFloor.textContent = step?.floor ? `지도 위쪽에서 ${step.floor}를 선택하세요` : '';
+  dutyFreeFloors.hidden = !step?.dutyFreeFloors;
+  dutyFreeFloors.replaceChildren(...(step?.dutyFreeFloors
+    ? [...step.dutyFreeFloors.lines, `출처: ${step.dutyFreeFloors.source}`].map((line) => {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = line;
+      return paragraph;
+    }) : []));
   previous.hidden = currentStep === 1;
-  next.hidden = !step;
+  next.hidden = !step || choosing;
   help.hidden = !step;
   ask.hidden = !step;
 }
 
-async function saveProgress(stepNumber, checkState) {
+async function saveProgress(stepNumber, checkState, purchaseAnswer) {
   if (saving) return;
   saving = true;
   status.hidden = true;
@@ -85,6 +108,8 @@ async function saveProgress(stepNumber, checkState) {
   // Leave focus on the control while blocking a second save.
   previous.setAttribute('aria-disabled', 'true');
   next.setAttribute('aria-disabled', 'true');
+  purchaseYes.setAttribute('aria-disabled', 'true');
+  purchaseNo.setAttribute('aria-disabled', 'true');
   for (const box of checkboxes.values()) box.setAttribute('aria-disabled', 'true');
   try {
     const response = await fetch(`${tripUrl}/progress`, {
@@ -95,13 +120,15 @@ async function saveProgress(stepNumber, checkState) {
         currentStepId: steps[stepNumber - 1]?.id ?? 'complete',
         completedStepId: stepNumber === currentStep + 1 ? steps[currentStep - 1]?.id : undefined,
         checklist: checkState,
+        dutyFreePurchase: purchaseAnswer,
       }),
     });
     if (!response.ok) throw new Error();
     const saved = await response.json();
     currentStep = saved.currentStep;
     checkedItems = saved.checklist;
-    if (changedStep) {
+    dutyFreePurchase = saved.dutyFreePurchase;
+    if (changedStep || purchaseAnswer !== undefined) {
       renderStep();
       window.scrollTo(0, 0);
       title.focus({ preventScroll: true });
@@ -114,6 +141,8 @@ async function saveProgress(stepNumber, checkState) {
     saving = false;
     previous.removeAttribute('aria-disabled');
     next.removeAttribute('aria-disabled');
+    purchaseYes.removeAttribute('aria-disabled');
+    purchaseNo.removeAttribute('aria-disabled');
     for (const [id, box] of checkboxes) {
       box.removeAttribute('aria-disabled');
       box.checked = checkedItems[id] === true;
@@ -137,7 +166,7 @@ async function loadTrip() {
     }
     if (!response.ok) throw new Error();
     const trip = await response.json();
-    ({ steps, currentStep, checklist: checkedItems, canNotifyHelper } = trip);
+    ({ steps, currentStep, checklist: checkedItems, canNotifyHelper, dutyFreePurchase } = trip);
     const flightAlert = document.querySelector('#flight-alert');
     flightAlert.textContent = trip.flightAlerts?.join(' ') ?? '';
     flightAlert.hidden = !flightAlert.textContent;
@@ -154,6 +183,8 @@ async function loadTrip() {
 
 previous.addEventListener('click', () => saveProgress(currentStep - 1, checkedItems));
 next.addEventListener('click', () => saveProgress(currentStep + 1, checkedItems));
+purchaseYes.addEventListener('click', () => saveProgress(currentStep, checkedItems, true));
+purchaseNo.addEventListener('click', () => saveProgress(currentStep + 1, checkedItems, false));
 const startHelpReplies = setupHelp({
   button: help,
   askButton: ask,

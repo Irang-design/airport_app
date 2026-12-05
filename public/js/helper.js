@@ -35,20 +35,21 @@ function renderRequests(requests) {
   currentRequests = requests.map((request) => request.replyCode
     ? request : { ...request, ...sentReplies.get(request.id) });
   const key = JSON.stringify(currentRequests);
-  const pending = currentRequests.filter((request) => !request.replyCode).length;
+  const pending = currentRequests.filter((request) => !request.processed && !request.replyCode).length;
   document.title = pending ? `(${pending}) ${pageTitle}` : pageTitle;
   if (key === requestsKey) return;
   requestsKey = key;
   requestsSection.hidden = !currentRequests.length;
-  requestsContainer.replaceChildren(...currentRequests.map(({ id, stepNumber, stepTitle, createdAt, replyCode, replyText }) => {
+  requestsContainer.replaceChildren(...currentRequests.map(({ id, stepNumber, stepTitle, createdAt, replyCode, replyText, processed }) => {
     const card = document.createElement('article');
-    card.className = replyCode ? 'share-card' : 'helper-request';
+    const handled = processed || Boolean(replyCode);
+    card.className = handled ? 'share-card' : 'helper-request';
     const text = document.createElement('p');
     text.textContent = `${clock.format(new Date(createdAt))} · ${stepNumber}단계(${stepTitle})에서 도움 요청`;
     card.append(text);
-    if (replyCode) {
+    if (handled) {
       const status = document.createElement('p');
-      status.textContent = `처리됨 · ${replyText}`;
+      status.textContent = replyText ? `처리됨 · ${replyText}` : '처리됨';
       card.append(status);
       return card;
     }
@@ -76,6 +77,7 @@ function renderRequests(requests) {
             sentReplies.set(id, { replyCode: option.code, replyText: option.text });
             renderRequests(currentRequests);
             if (restoreFocus) document.getElementById('requests-title').focus();
+            void refresh();
           }
         } catch {
           helperStatus.textContent = '답장을 보내지 못했어요. 다시 시도해 주세요.';
