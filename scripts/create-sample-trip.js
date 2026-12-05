@@ -1,18 +1,35 @@
 require('../server/config');
+const pool = require('../server/db');
+const { getFlightInfo } = require('../server/services/airport');
 
-const baseUrl = process.argv[2] || `http://localhost:${process.env.PORT || 3000}`;
+let [flightNumber, departureDate, baseUrl] = process.argv.slice(2);
+if (/^https?:\/\//i.test(flightNumber ?? '')) {
+  baseUrl = flightNumber;
+  flightNumber = undefined;
+}
+const isCustomFlight = Boolean(flightNumber || departureDate);
+flightNumber ??= 'KE787';
+departureDate ??= '2026-12-20';
+baseUrl ??= `http://localhost:${process.env.PORT || 3000}`;
+const destinations = new Map([
+  ['FUK', '후쿠오카'], ['KIX', '오사카'], ['NRT', '도쿄'], ['HND', '도쿄'],
+]);
 
 async function createSampleTrip() {
+  const flight = isCustomFlight ? await getFlightInfo(flightNumber, departureDate) : null;
+  if (isCustomFlight && !flight?.available) {
+    console.warn('운항 정보를 확인하지 못해 샘플 출발 시각과 도착 도시를 사용해요.');
+  }
   const response = await fetch(new URL('/api/trips', baseUrl), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       travelerName: '김영희',
-      flightNumber: 'KE787',
+      flightNumber,
       bookingRef: 'ABC123',
-      departureDate: '2026-12-20',
-      departureTime: '09:30',
-      arrivalCity: '후쿠오카',
+      departureDate,
+      departureTime: flight?.departureTime || '09:30',
+      arrivalCity: destinations.get(flight?.destinationCode) || flight?.destinationCode || '후쿠오카',
       arrivalCountry: 'JP',
       phoneType: 'iphone',
     }),
@@ -24,7 +41,9 @@ async function createSampleTrip() {
   console.log(`여행자 링크: ${travelerUrl.href}`);
 }
 
-createSampleTrip().catch((error) => {
-  console.error('샘플 여행 생성 실패:', error.message);
-  process.exitCode = 1;
-});
+createSampleTrip()
+  .catch((error) => {
+    console.error('샘플 여행 생성 실패:', error.message);
+    process.exitCode = 1;
+  })
+  .finally(() => pool?.end());

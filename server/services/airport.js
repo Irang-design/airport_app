@@ -1,0 +1,255 @@
+const pool = require('../db');
+const { DATA_GO_KR_SERVICE_KEY } = require('../config');
+
+const API_BASE = 'https://apis.data.go.kr/B551177/';
+const FLIGHT_PATH = 'statusOfAllFltDeOdp/getFltDeparturesDeOdp';
+const TERMINALS = new Map([
+  ['P01', '제1여객터미널'],
+  ['P02', '제1여객터미널'], // Passengers departing from the concourse start at T1.
+  ['P03', '제2여객터미널'],
+]);
+const CONGESTION_PATHS = new Map([
+  ['제1여객터미널', 'statusOfDepartureCongestion/getDepartureCongestion'],
+  ['제2여객터미널', 'statusOfDepartureCongestionT2/getDepartureCongestionT2'],
+]);
+
+const DAY = 86_400_000;
+const MINUTE = 60_000;
+const TOO_EARLY = { available: false, reason: '출발 6일 전부터 공항 정보를 불러와요' };
+const FLIGHT_UNAVAILABLE = { available: false, reason: '공항 정보를 불러오지 못했어요' };
+const CONGESTION_UNAVAILABLE = { available: false, reason: '확인 불가' };
+const pendingFlights = new Map();
+const congestionCache = new Map();
+const seoulDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const seoulTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+function dateInSeoul(date = new Date()) {
+  return seoulDate.format(date);
+}
+
+function normalizeTerminal(value) {
+  const code = String(value ?? '').trim();
+  return TERMINALS.get(code.toUpperCase()) ?? code;
+}
+
+function normalizeFlightNumber(value) {
+  return String(value ?? '').replace(/\s/g, '').toUpperCase();
+}
+
+function dayOffset(date, now) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  const timestamp = Date.parse(date);
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) return NaN;
+  return (timestamp - Date.parse(dateInSeoul(now))) / DAY;
+}
+
+async function requestRows(path, parameters, retryTimeout = false) {
+  try {
+    const key = DATA_GO_KR_SERVICE_KEY?.trim();
+    if (!key) throw new Error();
+    const url = new URL(path, API_BASE);
+    url.search = new URLSearchParams({
+      serviceKey: decodeURIComponent(key), type: 'json', pageNo: '1', ...parameters,
+    });
+    for (let attempt = 0; ; attempt++) {
+      const signal = AbortSignal.timeout(6500);
+      try {
+        const response = await fetch(url, { signal, redirect: 'error' });
+        if ([408, 504].includes(response.status)) throw new DOMException('', 'TimeoutError');
+        if (!response.ok) throw new Error();
+        const body = await response.text();
+        if (/<(?:returnReasonCode|resultCode)>\s*05\s*</.test(body)) {
+          throw new DOMException('', 'TimeoutError');
+        }
+        const { response: payload } = JSON.parse(body);
+        const code = String(payload?.header?.resultCode ?? '');
+        if (code === '05') throw new DOMException('', 'TimeoutError');
+        if (!/^0+$/.test(code)) throw new Error();
+        const items = payload.body?.items;
+        const rows = items?.item ?? items;
+        return Array.isArray(rows) ? rows : rows && typeof rows === 'object' ? [rows] : [];
+      } catch (error) {
+        const timedOut = signal.aborted || error.name === 'TimeoutError'
+          || /TIMEOUT|^ETIMEDOUT$/.test(error.cause?.code ?? '');
+        if (retryTimeout && timedOut && attempt === 0) continue;
+        if (timedOut) throw new DOMException('', 'TimeoutError');
+        throw error;
+      }
+    }
+  } catch (error) {
+    // Gateway errors and request URLs may contain the service key.
+    throw new Error(error.name === 'TimeoutError' ? '응답 시간 초과' : '공항 API 요청 실패');
+  }
+}
+
+function formatFlight(row) {
+  const schedule = row.scheduleDateTime ?? row.scheduleDatetime;
+  const scheduled = String(schedule ?? '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(?:\d{2})?$/);
+  const status = String(row.remark ?? '').trim();
+  const gate = String(row.gateNumber ?? '').trim();
+  const counter = String(row.chkinRange ?? '').trim();
+  return {
+    available: true,
+    flightNumber: normalizeFlightNumber(row.flightId),
+    masterFlightNumber: normalizeFlightNumber(row.masterFlightId),
+    airline: String(row.airline ?? '').trim(),
+    departureDate: scheduled ? `${scheduled[1]}-${scheduled[2]}-${scheduled[3]}` : '',
+    departureTime: scheduled ? `${scheduled[4]}:${scheduled[5]}` : '',
+    destinationCode: String(row.airportCode ?? '').trim().toUpperCase(),
+    terminal: normalizeTerminal(row.terminalId),
+    checkinCounter: /^[A-Z](?:\s+[A-Z])+$/i.test(counter)
+      ? `${counter.toUpperCase().split(/\s+/).join('·')} 구역`
+      : counter,
+    gate,
+    status,
+    delayed: /지연|delay/i.test(status),
+    gateChanged: /(?:탑승구|탑승\s*게이트|게이트)\s*변경|gate\s*chang/i.test(status),
+  };
+}
+
+async function listDepartures(date, filter) {
+  const rows = await requestRows(FLIGHT_PATH, {
+    numOfRows: '100',
+    searchdtCode: 'S',
+    searchDate: date.replaceAll('-', ''),
+    searchFrom: '0000',
+    searchTo: '2400',
+    passengerOrCargo: 'P',
+    ...filter,
+  }, true);
+  return rows.map(formatFlight).filter((flight) => flight.flightNumber && flight.departureDate === date);
+}
+
+async function readFlight(flightNumber, date) {
+  let cached;
+  try {
+    const result = await pool?.query(`
+      SELECT flight_data, fetched_at >= now() - interval '5 minutes' AS fresh
+      FROM airport_flight_cache WHERE flight_number = $1 AND departure_date = $2
+    `, [flightNumber, date]);
+    cached = result?.rows[0];
+    const cachedFlight = cached?.flight_data?.result;
+    if (cached?.fresh && cachedFlight
+      && (!cachedFlight.available || Object.hasOwn(cachedFlight, 'masterFlightNumber'))) return cachedFlight;
+  } catch {
+    console.warn('운항 정보 캐시를 읽지 못했어요.');
+  }
+
+  const previousGate = cached?.flight_data?.lastKnownGate;
+  let result = FLIGHT_UNAVAILABLE;
+  try {
+    const flights = await listDepartures(date, { flightId: flightNumber });
+    const match = flights.find((flight) => flight.flightNumber === flightNumber);
+    if (match) {
+      result = match;
+      const master = match.masterFlightNumber;
+      if (master && master !== flightNumber) {
+        let operatingFlight = flights.find((flight) => flight.flightNumber === master);
+        if (!operatingFlight) {
+          const candidates = await listDepartures(date, { flightId: master }).catch(() => []);
+          operatingFlight = candidates.find((flight) => flight.flightNumber === master);
+        }
+        result = {
+          ...match,
+          operatingAirline: operatingFlight?.airline ?? '',
+          terminal: operatingFlight?.terminal ?? '',
+          checkinCounter: operatingFlight?.checkinCounter ?? '',
+          gate: operatingFlight?.gate ?? '',
+          status: operatingFlight?.status || match.status,
+          delayed: operatingFlight?.delayed || match.delayed,
+          gateChanged: operatingFlight?.gateChanged || match.gateChanged,
+        };
+      }
+      result.gateChanged ||= Boolean(previousGate && result.gate && previousGate !== result.gate);
+    }
+  } catch {
+    // An unavailable airport service must not block the travel cards.
+  }
+
+  try {
+    await pool?.query(`
+      INSERT INTO airport_flight_cache (flight_number, departure_date, flight_data)
+      VALUES ($1, $2, $3)
+      ON CONFLICT (flight_number, departure_date)
+      DO UPDATE SET flight_data = EXCLUDED.flight_data, fetched_at = EXCLUDED.fetched_at
+    `, [flightNumber, date, JSON.stringify({ result, lastKnownGate: result.gate || previousGate })]);
+  } catch {
+    console.warn('운항 정보 캐시를 저장하지 못했어요.');
+  }
+  return result;
+}
+
+async function getFlightInfo(flightNumber, departureDate, now = new Date()) {
+  const offset = dayOffset(departureDate, now);
+  if (offset > 6) return TOO_EARLY;
+  const normalized = normalizeFlightNumber(flightNumber);
+  if (!normalized || !Number.isFinite(offset) || offset < -3) return FLIGHT_UNAVAILABLE;
+  const key = `${normalized}:${departureDate}`;
+  if (!pendingFlights.has(key)) {
+    pendingFlights.set(key, readFlight(normalized, departureDate).finally(() => pendingFlights.delete(key)));
+  }
+  return pendingFlights.get(key);
+}
+
+function isOperating(hours, now) {
+  const schedule = String(hours ?? '').trim();
+  if (/^(?:24\s*시간|24H)$/i.test(schedule)) return true;
+  const match = schedule.match(/^(\d{2}:\d{2})\s*[~～–-]\s*(\d{2}:\d{2})$/);
+  if (!match) return false;
+  const [, opens, closes] = match;
+  return opens <= closes ? opens <= now && now < closes : opens <= now || now < closes;
+}
+
+function rankDepartureExits(terminal, rows, now) {
+  try {
+    const t1 = terminal === '제1여객터미널';
+    const localTime = seoulTime.format(now);
+    const lanes = new Map();
+    for (const row of rows) {
+      if (row.terminalId && normalizeTerminal(row.terminalId) !== terminal) continue;
+      const id = String(row.gateId ?? '').trim().toUpperCase();
+      const match = id.match(t1 ? /^DG([1-6])_[EW]$/ : /^DG([12])_[A-D]$/);
+      if (!match || (t1 && id === 'DG2_E')) continue; // T1 documentation marks this lane as Smart Pass only.
+      const waiting = String(row.waitLength ?? '').trim();
+      if (!/^\d+$/.test(waiting) || !isOperating(row.operatingTime, localTime)) continue;
+      // The T1 guide identifies DG1_E as the east lane of exit 2.
+      const exitNumber = t1 && id === 'DG1_E' ? 2 : Number(match[1]);
+      const observedAt = String(row.occurtime ?? '');
+      if (!lanes.has(id) || observedAt > lanes.get(id).observedAt) {
+        lanes.set(id, { exitNumber, waiting: Number(waiting), observedAt });
+      }
+    }
+    const totals = new Map();
+    for (const { exitNumber, waiting } of lanes.values()) {
+      totals.set(exitNumber, (totals.get(exitNumber) ?? 0) + waiting);
+    }
+    const exits = Array.from(totals, ([exitNumber, waiting]) => ({ exitNumber, waiting }))
+      .sort((a, b) => a.waiting - b.waiting || a.exitNumber - b.exitNumber);
+    return exits.length ? { available: true, exits, recommendedExit: exits[0] } : CONGESTION_UNAVAILABLE;
+  } catch {
+    return CONGESTION_UNAVAILABLE;
+  }
+}
+
+async function getDepartureCongestion(value, now = new Date()) {
+  const terminal = normalizeTerminal(value);
+  const path = CONGESTION_PATHS.get(terminal);
+  if (!path) return CONGESTION_UNAVAILABLE;
+  let cached = congestionCache.get(terminal);
+  if (!cached || Date.now() >= cached.expiresAt) {
+    const entry = { expiresAt: Infinity };
+    entry.rows = requestRows(path, {
+      numOfRows: '30',
+      ...(terminal === '제1여객터미널' && { terminalId: 'P01' }),
+    }).catch(() => []).finally(() => { entry.expiresAt = Date.now() + MINUTE; });
+    congestionCache.set(terminal, entry);
+    cached = entry;
+  }
+  return rankDepartureExits(terminal, await cached.rows, now);
+}
+
+module.exports = { dateInSeoul, getFlightInfo, getDepartureCongestion, listDepartures };

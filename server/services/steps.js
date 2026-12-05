@@ -13,6 +13,20 @@ function generateSteps(trip, airportInfo = {}) {
   const hasDeparture = Number.isFinite(departure);
   const terminal = String(airportInfo.terminal ?? '').trim();
   const gate = String(airportInfo.gate ?? '').trim();
+  const reason = airportInfo.reason ?? (airportInfo.available
+    ? messages.airportLookupFailed : messages.airportUnavailable);
+  const congestion = airportInfo.congestion;
+  const recommendation = congestion?.recommendedExit;
+  const operatingFlightNumber = airportInfo.masterFlightNumber || trip.flightNumber;
+  const operatingAirline = airportInfo.operatingAirline;
+  const codeshareTemplate = operatingAirline ? messages.codeshareNotice : messages.codeshareUnknownAirline;
+  const codeshareNotice = operatingFlightNumber !== trip.flightNumber
+    ? codeshareTemplate.replaceAll('{operatingAirline}', () => operatingAirline)
+      .replace('{operatingFlightNumber}', () => operatingFlightNumber)
+    : '';
+  const recommendedExit = recommendation
+    ? messages.exitRecommendation.replace('{exitNumber}', recommendation.exitNumber).replace('{waiting}', recommendation.waiting)
+    : congestion?.pending ? messages.exitPending : congestion?.reason ?? '확인 불가';
   const firstTerminal = /^(?:1|T1|(?:인천(?:국제)?공항\s*)?제?\s*1\s*여객터미널)$/i.test(terminal);
   const conditions = {
     always: true,
@@ -24,16 +38,20 @@ function generateSteps(trip, airportInfo = {}) {
     ...(japan ? entry.japan : entry.other),
     travelerName: trip.travelerName,
     flightNumber: trip.flightNumber,
+    operatingFlightNumber,
+    codeshareNotice,
     bookingRef: trip.bookingRef,
     arrivalCity: trip.arrivalCity,
     departureDisplay: hasDeparture ? timeFormat.format(departure) : '',
     airportArrivalTarget: hasDeparture ? timeFormat.format(departure - 3 * 60 * 60 * 1000) : '',
-    terminal: terminal || messages.airportUnavailable,
+    terminal: terminal || reason,
     terminalAction: terminal ? messages.terminalKnown.replace('{terminal}', () => terminal) : messages.terminalUnknown,
-    checkinCounter: String(airportInfo.checkinCounter ?? '').trim() || messages.airportUnavailable,
-    gate: gate || messages.airportUnavailable,
-    recommendedExit: airportInfo.recommendedExit ?? '',
-    exitAction: airportInfo.recommendedExit ? messages.exitKnown : messages.exitUnknown,
+    checkinCounter: String(airportInfo.checkinCounter ?? '').trim() || reason,
+    gate: gate || reason,
+    recommendedExit,
+    exitNote: recommendation ? messages.exitNote : '',
+    exitAction: recommendation ? messages.exitKnown
+      : congestion?.pending ? messages.exitPendingAction : messages.exitUnknown,
     preparationTopics: phone ? messages.preparationWithEsim : messages.preparationWithoutEsim,
     esimWarning: messages.esimWarning,
   };
@@ -41,7 +59,8 @@ function generateSteps(trip, airportInfo = {}) {
   const fill = (text) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
   const renderHighlight = (item) => {
     const value = item && fill(item.value);
-    return value ? { label: fill(item.label), value } : null;
+    const note = item?.note && fill(item.note);
+    return value ? { label: fill(item.label), value, ...(note && { note }) } : null;
   };
   return templates.filter(({ condition }) => conditions[condition]).map((step) => ({
     id: step.id,

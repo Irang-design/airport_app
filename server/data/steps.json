@@ -1,6 +1,13 @@
 {
   "messages": {
     "airportUnavailable": "출발 6일 전부터 공항 정보를 불러와요",
+    "airportLookupFailed": "공항 정보를 불러오지 못했어요",
+    "exitRecommendation": "지금은 {exitNumber}번 출국장 대기 인원이 가장 적어요 (약 {waiting}명)",
+    "exitPending": "여행 당일 공항에 도착하면 대기 인원이 가장 적은 출국장을 알려드려요",
+    "exitPendingAction": "출국장 안내를 확인하세요.",
+    "exitNote": "실시간 참고 정보예요. 현장 안내를 함께 확인하세요.",
+    "codeshareNotice": "이 항공편은 {operatingAirline} {operatingFlightNumber}으로 운항해요. {operatingAirline} 카운터로 가세요",
+    "codeshareUnknownAirline": "실제 운항 편명은 {operatingFlightNumber}예요. 공항 전광판에서 체크인 카운터를 확인하세요.",
     "terminalKnown": "{terminal} 출발층으로 가세요.",
     "terminalUnknown": "출발할 터미널을 확인하세요.",
     "exitKnown": "추천 출국장을 확인하고 이동하세요.",
@@ -79,7 +86,8 @@
     "title": "체크인 카운터 찾기",
     "say": "출발층에서 탑승할 항공편의 체크인 카운터를 찾으세요.",
     "details": ["출발 안내 전광판에서 편명을 찾아 카운터 위치를 확인하세요.", "여권을 꺼내기 쉬운 곳에 준비해 두세요."],
-    "highlight": { "label": "{flightNumber} 체크인 카운터", "value": "{checkinCounter}" }
+    "highlight": { "label": "{operatingFlightNumber} 체크인 카운터", "value": "{checkinCounter}" },
+    "extraHighlight": { "label": "실제 운항 항공편", "value": "{codeshareNotice}" }
   },
   {
     "id": "checkin-bag-drop", "phase": "공항에서", "condition": "always",
@@ -93,7 +101,7 @@
     "title": "출국장 선택",
     "say": "{exitAction}",
     "details": ["이동 전에 출국장 운영 여부와 현장 대기 줄을 확인하세요.", "현장 안내 표지판을 따라 입구로 가세요."],
-    "highlight": { "label": "추천 출국장", "value": "{recommendedExit}" }
+    "highlight": { "label": "추천 출국장", "value": "{recommendedExit}", "note": "{exitNote}" }
   },
   {
     "id": "security", "phase": "공항에서", "condition": "always",
@@ -114,14 +122,14 @@
     "title": "탑승동으로 이동",
     "say": "셔틀트레인을 타고 탑승동으로 이동하세요.",
     "details": ["공항에서 탑승동과 셔틀트레인 표지판을 따라가세요.", "탑승동에 도착하면 전광판에서 게이트를 다시 확인하세요."],
-    "highlight": { "label": "{flightNumber} 탑승 게이트", "value": "{gate}" }
+    "highlight": { "label": "{operatingFlightNumber} 탑승 게이트", "value": "{gate}" }
   },
   {
     "id": "boarding-gate", "phase": "공항에서", "condition": "always",
     "title": "탑승 게이트",
     "say": "탑승 게이트로 이동하세요.",
     "details": ["탑승권과 출발 안내 전광판에서 최신 게이트와 탑승 시간을 확인하세요.", "게이트에 도착하면 탑승 안내를 기다리세요."],
-    "highlight": { "label": "{flightNumber} 탑승 게이트", "value": "{gate}" }
+    "highlight": { "label": "{operatingFlightNumber} 탑승 게이트", "value": "{gate}" }
   },
   {
     "id": "arrival-entry", "phase": "도착해서", "condition": "always",

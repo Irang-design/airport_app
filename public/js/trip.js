@@ -12,7 +12,8 @@ const help = document.querySelector('#help');
 const helpDialog = document.querySelector('#help-dialog');
 const status = document.querySelector('#save-status');
 
-const token = new URLSearchParams(window.location.search).get('k');
+const query = new URLSearchParams(window.location.search);
+const token = query.get('k');
 const tripUrl = token && `/api/trips/${encodeURIComponent(token)}`;
 let steps = [];
 let currentStep = 1;
@@ -66,6 +67,9 @@ function renderStep() {
   checklist.hidden = !step?.checklist?.length;
   renderHighlight('highlight', step?.highlight);
   renderHighlight('extra-highlight', step?.extraHighlight);
+  const note = document.querySelector('#highlight-note');
+  note.textContent = step?.highlight?.note ?? '';
+  note.hidden = !step?.highlight?.note;
   previous.hidden = currentStep === 1;
   next.hidden = !step;
 }
@@ -83,7 +87,11 @@ async function saveProgress(stepNumber, checkState) {
     const response = await fetch(`${tripUrl}/progress`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentStep: stepNumber, checklist: checkState }),
+      body: JSON.stringify({
+        currentStep: stepNumber,
+        currentStepId: steps[stepNumber - 1]?.id ?? 'complete',
+        checklist: checkState,
+      }),
     });
     if (!response.ok) throw new Error();
     const saved = await response.json();
@@ -117,13 +125,18 @@ async function loadTrip() {
   }
 
   try {
-    const response = await fetch(tripUrl);
+    const now = query.get('now');
+    const response = await fetch(now ? `${tripUrl}?now=${encodeURIComponent(now)}` : tripUrl);
     if (response.status === 404) {
       title.textContent = notFound;
       return;
     }
     if (!response.ok) throw new Error();
-    ({ steps, currentStep, checklist: checkedItems } = await response.json());
+    const trip = await response.json();
+    ({ steps, currentStep, checklist: checkedItems } = trip);
+    const flightAlert = document.querySelector('#flight-alert');
+    flightAlert.textContent = trip.flightAlerts?.join(' ') ?? '';
+    flightAlert.hidden = !flightAlert.textContent;
     buildChecklist(steps[0].checklist);
     renderStep();
     for (const id of ['progress-label', 'progress', 'controls']) {
