@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#ffffff">
+    <meta name="referrer" content="no-referrer">
     <title>차근차근 공항 · 여행 안내</title>
     <link rel="stylesheet" href="/css/styles.css">
     <script src="/js/trip.js" defer></script>
@@ -12,20 +13,25 @@
     <main class="trip">
       <header class="trip-header">
         <p class="brand">차근차근 공항</p>
-        <div class="progress-label">
+        <div class="progress-label" id="progress-label" hidden>
           <span id="group"></span>
           <span id="progress-text"></span>
         </div>
-        <progress id="progress" aria-label="여행 단계 진행"></progress>
+        <progress id="progress" aria-label="여행 단계 진행" hidden></progress>
       </header>
 
       <section class="step" aria-labelledby="step-title">
-        <h1 id="step-title" tabindex="-1"></h1>
-        <p class="action" id="step-action"></p>
-        <p class="details" id="step-details"></p>
+        <h1 id="step-title" tabindex="-1">여행 정보를 불러오는 중이에요.</h1>
+        <p id="save-status" role="alert" tabindex="-1" hidden></p>
+        <p class="action" id="step-action" hidden></p>
+        <div class="details" id="step-details" hidden></div>
         <div class="highlight" id="highlight" hidden>
           <p id="highlight-label"></p>
           <p id="highlight-value"></p>
+        </div>
+        <div class="highlight" id="extra-highlight" hidden>
+          <p id="extra-highlight-label"></p>
+          <p id="extra-highlight-value"></p>
         </div>
         <fieldset id="checklist" hidden>
           <legend class="visually-hidden">출발 전 준비 항목</legend>
@@ -34,7 +40,7 @@
       </section>
     </main>
 
-    <footer class="controls">
+    <footer class="controls" id="controls" hidden>
       <div class="controls-inner">
         <nav class="step-controls" aria-label="여행 단계 이동">
           <button class="previous" id="previous" type="button">이전</button>

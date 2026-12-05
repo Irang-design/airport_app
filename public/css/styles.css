@@ -71,6 +71,8 @@ h2 {
 
 .action { font-weight: 800; }
 .details { margin-top: 8px; }
+.details p + p { margin-top: 8px; }
+#save-status { margin-block: 12px; font-weight: 700; color: #922a20; }
 
 .highlight {
   margin-top: 20px;
@@ -80,7 +82,8 @@ h2 {
   background: #fff5ce;
 }
 
-#highlight-value {
+#highlight-value,
+#extra-highlight-value {
   margin-top: 4px;
   font-size: 1.35rem;
   font-weight: 800;

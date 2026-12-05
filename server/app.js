@@ -1,9 +1,11 @@
 const path = require('node:path');
 const express = require('express');
 const pool = require('./db');
+const trips = require('./routes/trips');
 
 const app = express();
 app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use('/api/trips', trips);
 
 app.get('/api/health', async (_req, res) => {
   let db = false;
@@ -24,6 +26,12 @@ app.use((_req, res) => {
 
 app.use((error, _req, res, next) => {
   if (res.headersSent) return next(error);
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ ok: false, error: '입력 형식을 확인해 주세요.' });
+  }
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({ ok: false, error: '입력 내용이 너무 길어요.' });
+  }
 
   console.error('서버 요청 처리 오류:', error.code || error.name);
   res.status(500).json({ ok: false, error: '요청을 처리하는 중 문제가 생겼어요.' });
