@@ -1,4 +1,4 @@
-const { createHash, randomBytes } = require('node:crypto');
+const { createHash, createHmac, randomBytes } = require('node:crypto');
 const express = require('express');
 const pool = require('../db');
 const { generateSteps } = require('../services/steps');
@@ -193,11 +193,20 @@ router.post('/:travelerToken/help-requests', async (req, res) => {
     step = alternative[number - 1]?.id === stepId ? alternative[number - 1] : null;
   }
   if (!step) return res.status(400).json({ error: '도움을 요청할 여행 단계를 찾을 수 없어요.' });
+  const phone = helperPhone(trip.helperContact);
+  // Existing helper links are hashed. Derive a separate helper credential from the authorized traveler link.
+  const smsHelperToken = phone
+    ? createHmac('sha256', req.params.travelerToken).update('helper-sms-link').digest('base64url')
+    : null;
   await pool.query(`
+    WITH sms_link AS (
+      UPDATE trip_helpers SET sms_token_hash = $5
+      WHERE trip_id = $1 AND $5::text IS NOT NULL AND sms_token_hash IS DISTINCT FROM $5
+    )
     INSERT INTO help_requests (trip_id, step_number, step_id, step_title)
     VALUES ($1, $2, $3, $4)
-  `, [trip.id, number, step.id, step.title]);
-  return res.status(201).json({ helperName: trip.helperName, phone: helperPhone(trip.helperContact) });
+  `, [trip.id, number, step.id, step.title, smsHelperToken ? hashToken(smsHelperToken) : null]);
+  return res.status(201).json({ helperName: trip.helperName, phone, smsHelperToken });
 });
 
 router.get('/:travelerToken/help-requests', async (req, res) => {

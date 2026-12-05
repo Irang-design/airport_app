@@ -92,6 +92,7 @@ function generateSteps(trip, airportInfo = {}) {
     ...(step.purchase && { purchase: {
       ...step.purchase,
       say: step.purchase.say.replace('{dutyFreePickupAction}', () => step.pickupByTerminal[terminalKey].say),
+      details: [step.pickupByTerminal[terminalKey].location, ...step.purchase.details].filter(Boolean),
     } }),
     ...(step.checklist && {
       checklist: step.checklist.filter(({ condition }) => conditions[condition ?? 'always'])

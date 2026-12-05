@@ -68,6 +68,20 @@ function setupHelp({ button, askButton, tripUrl, getStep, getStepById, getStepNu
     parent.append(link);
   }
 
+  function smsLink(number, token, stepTitle) {
+    if (!/^\+?\d{7,15}$/.test(number ?? '') || !/^[A-Za-z0-9_-]{43}$/.test(token ?? '')) return;
+    const helperLink = new URL('/helper.html', window.location.origin);
+    helperLink.searchParams.set('k', token);
+    const text = `도와줘! 지금 ${stepTitle} 단계에서 막혔어. 내 화면 보기: ${helperLink.href}`;
+    const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const link = document.createElement('a');
+    link.className = 'setup-open';
+    link.href = `sms:${number}${appleMobile ? '&' : '?'}body=${encodeURIComponent(text)}`;
+    link.textContent = '💬 문자로 알리기';
+    content.append(link);
+  }
+
   async function showStaff(step) {
     const staffView = openView('staff', '직원에게 보여주기');
     const korean = paragraph(step.help.korean);
@@ -198,6 +212,7 @@ function setupHelp({ button, askButton, tripUrl, getStep, getStepById, getStepNu
       void refreshReplies(true);
       if (view !== notifyView || !dialog.open) return;
       status.textContent = waitingMessage(result.helperName);
+      smsLink(result.phone, result.smsHelperToken, step.title);
       if (result.phone) callLink('📞 전화하기', result.phone);
     } catch {
       if (view === notifyView && dialog.open) {

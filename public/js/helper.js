@@ -8,6 +8,7 @@ const requestsSection = requestsContainer.closest('section');
 const stepsContainer = document.querySelector('#helper-steps');
 const trackFlight = document.querySelector('#track-flight');
 const currentCardContainer = document.querySelector('#helper-current-card');
+const enableNotifications = document.querySelector('#enable-helper-notifications');
 const pageTitle = document.title;
 const clock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -25,6 +26,92 @@ let currentCardKey;
 let refreshing = false;
 let poll;
 let nextFlightRefresh = 0;
+let knownRequestIds;
+let notificationRegistration;
+let audioContext;
+let notificationClientId;
+let notificationInitialized = false;
+const notificationPromptKey = 'airport-helper-notification-prompted';
+
+function prepareAlertSound() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    audioContext ??= new Audio();
+    if (audioContext.state === 'suspended') void audioContext.resume().catch(() => {});
+  } catch {
+    // The alert stays visible even if the browser blocks sound.
+  }
+}
+
+function playAlertSound() {
+  if (audioContext?.state !== 'running') return;
+  const oscillator = audioContext.createOscillator();
+  const volume = audioContext.createGain();
+  const start = audioContext.currentTime;
+  oscillator.frequency.value = 740;
+  volume.gain.setValueAtTime(0.09, start);
+  volume.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+  oscillator.connect(volume);
+  volume.connect(audioContext.destination);
+  oscillator.start(start);
+  oscillator.stop(start + 0.25);
+}
+
+function initializeNotifications() {
+  if (notificationInitialized || !window.Notification) return;
+  notificationInitialized = true;
+  if (navigator.serviceWorker) {
+    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=8b', { scope: '/helper.html' })
+      .then(() => navigator.serviceWorker.ready).catch(() => null);
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type === 'HELPER_CLIENT_ID') notificationClientId = event.data.clientId;
+    });
+    void notificationRegistration.then((registration) => registration?.active?.postMessage('HELPER_CLIENT_ID'));
+  }
+  if (window.Notification.permission === 'granted') {
+    document.addEventListener('pointerdown', prepareAlertSound, { once: true });
+    document.addEventListener('keydown', prepareAlertSound, { once: true });
+  }
+  if (window.Notification.permission !== 'default') return;
+  try {
+    if (window.localStorage.getItem(notificationPromptKey)) return;
+  } catch {
+    // The browser may limit storage in private mode.
+  }
+  enableNotifications.hidden = false;
+  enableNotifications.addEventListener('click', async () => {
+    enableNotifications.hidden = true;
+    prepareAlertSound();
+    try { window.localStorage.setItem(notificationPromptKey, '1'); } catch {}
+    try { await window.Notification.requestPermission(); } catch {}
+  }, { once: true });
+}
+
+async function alertNewRequests(requests) {
+  const isPending = (request) => !request.processed && !request.replyCode && !sentReplies.has(request.id);
+  const fresh = knownRequestIds ? requests.filter((request) => !knownRequestIds.has(request.id) && isPending(request)) : [];
+  knownRequestIds ??= new Set();
+  for (const { id } of requests) knownRequestIds.add(id);
+  if (!fresh.length || window.Notification?.permission !== 'granted') return;
+
+  playAlertSound();
+  const title = '🔴 도움 요청';
+  const body = fresh.length === 1
+    ? `${fresh[0].stepNumber}단계(${fresh[0].stepTitle})에서 도움을 요청했어요.`
+    : `새 도움 요청이 ${fresh.length}개 왔어요.`;
+  const options = { body, tag: `airport-help-${fresh[0].id}`, data: { clientId: notificationClientId } };
+  try {
+    const registration = await notificationRegistration;
+    if (registration) await registration.showNotification(title, options);
+    else {
+      const notification = new window.Notification(title, options);
+      notification.onclick = () => { window.focus(); notification.close(); };
+    }
+  } catch {
+    // Some browsers only support in-page alerts.
+  }
+}
 
 function setText(id, value) {
   const node = document.getElementById(id);
@@ -36,7 +123,7 @@ function renderRequests(requests) {
     ? request : { ...request, ...sentReplies.get(request.id) });
   const key = JSON.stringify(currentRequests);
   const pending = currentRequests.filter((request) => !request.processed && !request.replyCode).length;
-  document.title = pending ? `(${pending}) ${pageTitle}` : pageTitle;
+  document.title = pending ? '🔴 도움 요청' : pageTitle;
   if (key === requestsKey) return;
   requestsKey = key;
   requestsSection.hidden = !currentRequests.length;
@@ -140,7 +227,9 @@ function renderDashboard(data) {
   setText('flight-status', flight.status || '확인 중');
   trackFlight.href = `https://www.flightradar24.com/data/flights/${encodeURIComponent(flight.operatingFlightNumber)}`;
   replyOptions = data.replyOptions;
+  initializeNotifications();
   renderRequests(data.requests);
+  void alertNewRequests(data.requests);
   renderCurrentCard(data.currentCard);
   const key = JSON.stringify(data.steps);
   if (key !== stepsKey) {

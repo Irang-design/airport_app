@@ -23,7 +23,7 @@ router.param('helperToken', async (req, res, next, token) => {
       current_step_id AS "currentStepId", completed_steps AS "completedSteps", traveler_cards AS "travelerCards",
       duty_free_purchase AS "dutyFreePurchase"
     FROM trip_helpers JOIN trips ON trips.id = trip_helpers.trip_id
-    WHERE trip_helpers.token_hash = $1
+    WHERE trip_helpers.token_hash = $1 OR trip_helpers.sms_token_hash = $1
   `, [createHash('sha256').update(token).digest('hex')]);
   if (!trip) return notFound();
   req.trip = trip;
