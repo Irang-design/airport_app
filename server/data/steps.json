@@ -1,17 +1,22 @@
 {
   "messages": {
+    "airportArrivalTargetPending": "출발 시각을 확인하면 공항 도착 목표 시각을 알려드려요",
+    "checkinByReference": "키오스크에서 예약을 찾으세요.",
+    "checkinReferenceLabel": "키오스크에 입력할 예약번호",
+    "checkinPassportLabel": "키오스크 안내",
+    "checkinByPassport": "키오스크에서 여권을 스캔하세요",
     "airportUnavailable": "출발 6일 전부터 공항 정보를 불러와요",
     "airportLookupFailed": "공항 정보를 불러오지 못했어요",
     "exitRecommendation": "지금은 {exitNumber}번 출국장 대기 인원이 가장 적어요 (약 {waiting}명)",
     "exitPending": "여행 당일 공항에 도착하면 대기 인원이 가장 적은 출국장을 알려드려요",
-    "exitPendingAction": "출국장 안내를 확인하세요.",
+    "exitUnavailable": "지금은 출국장 정보를 불러오지 못했어요. 현장 안내 표지판을 보고 줄이 짧은 출국장으로 가세요.",
     "exitNote": "실시간 참고 정보예요. 현장 안내를 함께 확인하세요.",
     "codeshareNotice": "이 항공편은 {operatingAirline} {operatingFlightNumber}으로 운항해요. {operatingAirline} 카운터로 가세요",
     "codeshareUnknownAirline": "실제 운항 편명은 {operatingFlightNumber}예요. 공항 전광판에서 체크인 카운터를 확인하세요.",
     "terminalKnown": "{terminal} 출발층으로 가세요.",
     "terminalUnknown": "출발할 터미널을 확인하세요.",
     "exitKnown": "추천 출국장을 확인하고 이동하세요.",
-    "exitUnknown": "현장 안내를 보고 이용할 출국장을 선택하세요.",
+    "exitUnknown": "출국장 안내를 확인하세요.",
     "preparationWithEsim": "eSIM 설치와 도착 국가 입국 준비",
     "preparationWithoutEsim": "도착 국가 입국 준비",
     "esimWarning": "잘 안 돼도 eSIM을 삭제하지 마세요. 다시 설치가 안 될 수 있어요."
@@ -93,8 +98,8 @@
     "id": "checkin-bag-drop", "phase": "공항에서", "condition": "always",
     "title": "셀프 체크인·백드랍",
     "say": "탑승권을 받고 맡길 짐이 있으면 부치세요.",
-    "details": ["키오스크에서 예약을 찾으세요.", "셀프 수하물 위탁을 이용할 수 있는지 현장 안내에서 확인하고, 도움이 필요하면 항공사 직원에게 물어보세요."],
-    "highlight": { "label": "키오스크에 입력할 예약번호", "value": "{bookingRef}" }
+    "details": ["{checkinInstructions}", "셀프 수하물 위탁을 이용할 수 있는지 현장 안내에서 확인하고, 도움이 필요하면 항공사 직원에게 물어보세요."],
+    "highlight": { "label": "{checkinHighlightLabel}", "value": "{checkinHighlightValue}" }
   },
   {
     "id": "departure-exit", "phase": "공항에서", "condition": "always",

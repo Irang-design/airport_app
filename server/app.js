@@ -2,10 +2,12 @@ const path = require('node:path');
 const express = require('express');
 const pool = require('./db');
 const trips = require('./routes/trips');
+const booking = require('./routes/booking');
 
 const app = express();
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/api/trips', trips);
+app.use('/api/booking', booking);
 
 app.get('/api/health', async (_req, res) => {
   let db = false;

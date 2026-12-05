@@ -9,30 +9,33 @@ const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
 function parseTrip(body) {
   const {
-    travelerName, flightNumber, bookingRef, departureDate, departureTime,
+    travelerName, airline, flightNumber, bookingRef, departureDate, departureTime,
     arrivalCity, arrivalCountry, phoneType, helperName, helperContact,
   } = body ?? {};
-  const required = [travelerName, flightNumber, bookingRef, arrivalCity, arrivalCountry];
+  const required = [travelerName, flightNumber, arrivalCity, arrivalCountry];
   if (required.some((value) => typeof value !== 'string' || !value.trim() || value.length > 120)
     || !/^[A-Z]{2}$/i.test(arrivalCountry.trim())
+    || (airline != null && (typeof airline !== 'string' || airline.length > 120))
+    || (bookingRef != null && (typeof bookingRef !== 'string' || bookingRef.length > 120))
     || !['iphone', 'galaxy', 'none'].includes(phoneType)
     || typeof departureDate !== 'string'
     || !/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(departureDate)
-    || typeof departureTime !== 'string'
-    || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(departureTime)
+    || (departureTime != null && (typeof departureTime !== 'string'
+      || (departureTime.trim() && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(departureTime.trim()))))
     || [helperName, helperContact].some((value) => value != null
       && (typeof value !== 'string' || value.length > 200))) return null;
 
-  const localTime = `${departureDate}T${departureTime}:00`;
-  const calendarCheck = new Date(`${localTime}Z`);
+  const calendarCheck = new Date(`${departureDate}T00:00:00Z`);
   if (!Number.isFinite(calendarCheck.getTime())
     || calendarCheck.toISOString().slice(0, 10) !== departureDate) return null;
 
   return {
     travelerName: travelerName.trim(),
+    airline: airline?.trim() || null,
     flightNumber: flightNumber.replace(/\s/g, '').toUpperCase(),
-    bookingRef: bookingRef.trim().toUpperCase(),
-    departureAt: `${localTime}+09:00`,
+    bookingRef: bookingRef?.trim().toUpperCase() || null,
+    departureDate,
+    departureAt: departureTime?.trim() ? `${departureDate}T${departureTime.trim()}:00+09:00` : null,
     arrivalCity: arrivalCity.trim(),
     arrivalCountry: arrivalCountry.trim().toUpperCase(),
     phoneType,
@@ -58,9 +61,9 @@ router.post('/', async (req, res) => {
     WITH new_trip AS (
       INSERT INTO trips (
         traveler_name, flight_number, booking_reference, departure_at,
-        arrival_city, arrival_country, phone_type, traveler_token_hash
+        arrival_city, arrival_country, phone_type, traveler_token_hash, airline, departure_date
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $12, $13)
       RETURNING id
     )
     INSERT INTO trip_helpers (trip_id, token_hash, helper_name, helper_contact)
@@ -68,7 +71,7 @@ router.post('/', async (req, res) => {
   `, [
     trip.travelerName, trip.flightNumber, trip.bookingRef, trip.departureAt,
     trip.arrivalCity, trip.arrivalCountry, trip.phoneType, hashToken(travelerToken),
-    hashToken(helperToken), trip.helperName, trip.helperContact,
+    hashToken(helperToken), trip.helperName, trip.helperContact, trip.airline, trip.departureDate,
   ]);
   return res.status(201).json({ travelerToken, helperToken });
 });
@@ -80,6 +83,7 @@ router.param('travelerToken', async (req, res, next, token) => {
   const { rows: [trip] } = await pool.query(`
     SELECT id, traveler_name AS "travelerName", flight_number AS "flightNumber",
       booking_reference AS "bookingRef", departure_at AS "departureAt",
+      to_char(departure_date, 'YYYY-MM-DD') AS "departureDate",
       arrival_city AS "arrivalCity", arrival_country AS "arrivalCountry",
       phone_type AS "phoneType", checklist, current_step AS "currentStep",
       current_step_id AS "currentStepId"
@@ -92,7 +96,7 @@ router.param('travelerToken', async (req, res, next, token) => {
 });
 
 function readTripFlight(trip, now) {
-  return getFlightInfo(trip.flightNumber, dateInSeoul(trip.departureAt), now);
+  return getFlightInfo(trip.flightNumber, trip.departureDate, now);
 }
 
 function currentTime(req) {
@@ -114,12 +118,14 @@ router.get('/:travelerToken', async (req, res) => {
   const { trip } = req;
   const now = currentTime(req);
   const flight = await readTripFlight(trip, now);
-  const untilDeparture = trip.departureAt.getTime() - now.getTime();
+  const departureAt = trip.departureAt ?? (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(flight.departureTime ?? '')
+    ? new Date(`${trip.departureDate}T${flight.departureTime}:00+09:00`) : null);
+  const untilDeparture = departureAt ? departureAt.getTime() - now.getTime() : NaN;
   const congestion = untilDeparture >= 0 && untilDeparture <= 4 * 60 * 60 * 1000
-    && dateInSeoul(trip.departureAt) === dateInSeoul(now)
+    && trip.departureDate === dateInSeoul(now)
     ? await getDepartureCongestion(flight.terminal, now)
-    : { pending: untilDeparture > 0 };
-  const steps = generateSteps(trip, { ...flight, congestion });
+    : { pending: departureAt ? untilDeparture > 0 : trip.departureDate >= dateInSeoul(now) };
+  const steps = generateSteps({ ...trip, departureAt }, { ...flight, congestion });
   const baseSteps = generateSteps(trip);
   const stepId = trip.currentStepId ?? (baseSteps[trip.currentStep - 1]?.id ?? 'complete');
   let stepIndex = steps.findIndex(({ id }) => id === stepId);

@@ -216,3 +216,119 @@ dialog button { width: 100%; margin-top: 20px; }
   .trip,
   .controls-inner { padding-inline: 12px; }
 }
+
+.setup {
+  width: min(100%, 760px);
+  margin-inline: auto;
+  padding: 24px clamp(16px, 5vw, 32px) 48px;
+}
+
+.setup-header {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+
+.setup-section,
+.setup-fields,
+.share-card {
+  display: grid;
+  gap: 16px;
+}
+
+.setup-section h2 { margin-bottom: 0; }
+.setup label,
+.setup legend { font-weight: 800; }
+
+.setup textarea,
+.setup input:not([type="radio"]) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 2px solid #637b9f;
+  border-radius: 10px;
+}
+
+.setup textarea { resize: vertical; }
+.setup input::placeholder { color: #526483; }
+.setup-fields label { display: block; margin-bottom: 4px; }
+.departure-time-field button { width: 100%; margin-top: 8px; }
+
+.setup-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+
+.setup button:disabled { opacity: .65; cursor: wait; }
+.setup [role="status"]:empty { position: absolute; }
+.setup [role="status"] { font-weight: 700; }
+
+.setup input.missing-value {
+  border-color: #a87900;
+  background: #fff8de;
+}
+
+.missing-hint {
+  margin-top: 4px;
+  font-size: 1rem;
+  color: #623e00;
+}
+
+.setup-group,
+.share-card {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.setup-group legend { padding-inline: 6px; }
+.setup-group > p { margin-bottom: 12px; }
+
+.phone-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+}
+
+.phone-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 10px;
+  border: 2px solid #637b9f;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.phone-options input {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+.phone-options label:has(input:checked) {
+  background: #eaf1ff;
+  border-color: var(--blue);
+}
+
+.setup-open {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  color: var(--blue);
+  font-weight: 800;
+  border: 2px solid var(--blue);
+  border-radius: 12px;
+}
+
+@media (min-width: 600px) {
+  .setup-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

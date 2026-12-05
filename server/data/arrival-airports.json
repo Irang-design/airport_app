@@ -1,0 +1,12 @@
+[
+  { "code": "NRT", "country": "JP", "city": "도쿄", "aliases": ["Tokyo", "나리타", "Narita", "도쿄/나리타", "도쿄 나리타"] },
+  { "code": "HND", "country": "JP", "city": "도쿄", "aliases": ["하네다", "Haneda", "도쿄/하네다", "도쿄 하네다"] },
+  { "code": "KIX", "country": "JP", "city": "오사카", "aliases": ["Osaka", "간사이", "Kansai", "오사카/간사이", "오사카 간사이"] },
+  { "code": "ITM", "country": "JP", "city": "오사카", "aliases": ["이타미", "Itami", "오사카/이타미", "오사카 이타미"] },
+  { "code": "FUK", "country": "JP", "city": "후쿠오카", "aliases": ["Fukuoka"] },
+  { "code": "CTS", "country": "JP", "city": "삿포로", "aliases": ["Sapporo", "신치토세", "New Chitose", "삿포로/신치토세"] },
+  { "code": "OKA", "country": "JP", "city": "오키나와", "aliases": ["Okinawa", "나하", "Naha", "오키나와/나하"] },
+  { "code": "NGO", "country": "JP", "city": "나고야", "aliases": ["Nagoya", "주부", "Chubu", "센트레아", "Centrair"] },
+  { "code": "KOJ", "country": "JP", "city": "가고시마", "aliases": ["Kagoshima"] },
+  { "code": "KMJ", "country": "JP", "city": "구마모토", "aliases": ["쿠마모토", "Kumamoto"] }
+]

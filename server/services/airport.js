@@ -47,6 +47,36 @@ function dayOffset(date, now) {
   return (timestamp - Date.parse(dateInSeoul(now))) / DAY;
 }
 
+function readApiResponse(body) {
+  try {
+    const data = JSON.parse(body);
+    const payload = data?.response;
+    const header = payload?.header ?? data?.OpenAPI_ServiceResponse?.cmmMsgHeader ?? data?.cmmMsgHeader;
+    return {
+      payload,
+      code: header?.resultCode ?? header?.returnReasonCode,
+      message: header?.returnAuthMsg ?? header?.resultMsg ?? header?.errMsg,
+    };
+  } catch {
+    return {
+      code: body.match(/<(?:returnReasonCode|resultCode)>\s*([^<>]+?)\s*<\//)?.[1],
+      message: body.match(/<(?:returnAuthMsg|resultMsg|errMsg)>\s*([^<>]+?)\s*<\//)?.[1],
+    };
+  }
+}
+
+function logApiError(path, code, message, status) {
+  const dailyLimit = /^0*22$/.test(code)
+    || [code, message].some((value) => /\bLIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS(?:_ERROR)?\b/.test(value ?? ''));
+  // Only log a code or the HTTP status. The upstream message may contain credentials.
+  const safeCode = /^(?!0+$)(?:\d{1,4}|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)$/.test(code)
+    && code.length <= 80 && code !== DATA_GO_KR_SERVICE_KEY?.trim() ? code : '';
+  const operation = path.split('/').at(-1);
+  const errorCode = dailyLimit ? safeCode || 'LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS'
+    : safeCode || (status >= 400 ? `HTTP ${status}` : '응답 코드 없음');
+  console.warn(`공공데이터 API ${operation} 오류 코드: ${errorCode}${dailyLimit ? ' · 오늘 API 호출 한도를 다 썼어요' : ''}`);
+}
+
 async function requestRows(path, parameters, retryTimeout = false) {
   try {
     const key = DATA_GO_KR_SERVICE_KEY?.trim();
@@ -59,16 +89,15 @@ async function requestRows(path, parameters, retryTimeout = false) {
       const signal = AbortSignal.timeout(6500);
       try {
         const response = await fetch(url, { signal, redirect: 'error' });
-        if ([408, 504].includes(response.status)) throw new DOMException('', 'TimeoutError');
-        if (!response.ok) throw new Error();
-        const body = await response.text();
-        if (/<(?:returnReasonCode|resultCode)>\s*05\s*</.test(body)) {
-          throw new DOMException('', 'TimeoutError');
+        const { payload, code: rawCode, message } = readApiResponse(await response.text());
+        const code = String(rawCode ?? '').trim();
+        if (!response.ok || !payload || !/^0+$/.test(code)) {
+          logApiError(path, code, message, response.status);
+          if ([408, 504].includes(response.status) || /^0*5$/.test(code)) {
+            throw new DOMException('', 'TimeoutError');
+          }
+          throw new Error();
         }
-        const { response: payload } = JSON.parse(body);
-        const code = String(payload?.header?.resultCode ?? '');
-        if (code === '05') throw new DOMException('', 'TimeoutError');
-        if (!/^0+$/.test(code)) throw new Error();
         const items = payload.body?.items;
         const rows = items?.item ?? items;
         return Array.isArray(rows) ? rows : rows && typeof rows === 'object' ? [rows] : [];
@@ -124,7 +153,7 @@ async function listDepartures(date, filter) {
   return rows.map(formatFlight).filter((flight) => flight.flightNumber && flight.departureDate === date);
 }
 
-async function readFlight(flightNumber, date) {
+async function readFlight(flightNumber, date, retryMissingTime) {
   let cached;
   try {
     const result = await pool?.query(`
@@ -133,19 +162,22 @@ async function readFlight(flightNumber, date) {
     `, [flightNumber, date]);
     cached = result?.rows[0];
     const cachedFlight = cached?.flight_data?.result;
-    if (cached?.fresh && cachedFlight
-      && (!cachedFlight.available || Object.hasOwn(cachedFlight, 'masterFlightNumber'))) return cachedFlight;
+    if (cached?.fresh && cachedFlight?.available === true
+      && Object.hasOwn(cachedFlight, 'masterFlightNumber')
+      && (!retryMissingTime || cachedFlight.departureTime || cached.flight_data.retriedMissingTime)) return cachedFlight;
   } catch {
     console.warn('운항 정보 캐시를 읽지 못했어요.');
   }
 
   const previousGate = cached?.flight_data?.lastKnownGate;
   let result = FLIGHT_UNAVAILABLE;
+  let complete = false;
   try {
     const flights = await listDepartures(date, { flightId: flightNumber });
     const match = flights.find((flight) => flight.flightNumber === flightNumber);
     if (match) {
       result = match;
+      complete = true;
       const master = match.masterFlightNumber;
       if (master && master !== flightNumber) {
         let operatingFlight = flights.find((flight) => flight.flightNumber === master);
@@ -153,6 +185,7 @@ async function readFlight(flightNumber, date) {
           const candidates = await listDepartures(date, { flightId: master }).catch(() => []);
           operatingFlight = candidates.find((flight) => flight.flightNumber === master);
         }
+        complete = Boolean(operatingFlight);
         result = {
           ...match,
           operatingAirline: operatingFlight?.airline ?? '',
@@ -170,27 +203,33 @@ async function readFlight(flightNumber, date) {
     // An unavailable airport service must not block the travel cards.
   }
 
+  if (!complete) return result;
+
   try {
     await pool?.query(`
       INSERT INTO airport_flight_cache (flight_number, departure_date, flight_data)
       VALUES ($1, $2, $3)
       ON CONFLICT (flight_number, departure_date)
       DO UPDATE SET flight_data = EXCLUDED.flight_data, fetched_at = EXCLUDED.fetched_at
-    `, [flightNumber, date, JSON.stringify({ result, lastKnownGate: result.gate || previousGate })]);
+    `, [flightNumber, date, JSON.stringify({
+      result,
+      lastKnownGate: result.gate || previousGate,
+      retriedMissingTime: retryMissingTime,
+    })]);
   } catch {
     console.warn('운항 정보 캐시를 저장하지 못했어요.');
   }
   return result;
 }
 
-async function getFlightInfo(flightNumber, departureDate, now = new Date()) {
+async function getFlightInfo(flightNumber, departureDate, now = new Date(), { retryMissingTime = false } = {}) {
   const offset = dayOffset(departureDate, now);
   if (offset > 6) return TOO_EARLY;
   const normalized = normalizeFlightNumber(flightNumber);
   if (!normalized || !Number.isFinite(offset) || offset < -3) return FLIGHT_UNAVAILABLE;
   const key = `${normalized}:${departureDate}`;
   if (!pendingFlights.has(key)) {
-    pendingFlights.set(key, readFlight(normalized, departureDate).finally(() => pendingFlights.delete(key)));
+    pendingFlights.set(key, readFlight(normalized, departureDate, retryMissingTime).finally(() => pendingFlights.delete(key)));
   }
   return pendingFlights.get(key);
 }

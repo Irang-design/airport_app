@@ -1,13 +1,13 @@
 const { dateInSeoul, listDepartures } = require('../server/services/airport');
 
-const destinations = ['FUK', 'KIX', 'NRT', 'HND'];
+const destinations = ['FUK', 'KIX'];
 const limit = 10;
 
 async function findTestFlights() {
   const today = Date.parse(dateInSeoul());
   const flights = [];
   let failedQueries = 0;
-  for (let offset = 0; offset <= 3 && flights.length < limit; offset++) {
+  for (let offset = 0; offset <= 1 && flights.length < limit; offset++) {
     const date = new Date(today + offset * 86_400_000).toISOString().slice(0, 10);
     const results = await Promise.allSettled(
       destinations.map((airportCode) => listDepartures(date, { airportCode })),

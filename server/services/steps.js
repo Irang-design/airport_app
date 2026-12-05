@@ -13,6 +13,7 @@ function generateSteps(trip, airportInfo = {}) {
   const hasDeparture = Number.isFinite(departure);
   const terminal = String(airportInfo.terminal ?? '').trim();
   const gate = String(airportInfo.gate ?? '').trim();
+  const bookingRef = trip.bookingRef?.trim();
   const reason = airportInfo.reason ?? (airportInfo.available
     ? messages.airportLookupFailed : messages.airportUnavailable);
   const congestion = airportInfo.congestion;
@@ -26,7 +27,7 @@ function generateSteps(trip, airportInfo = {}) {
     : '';
   const recommendedExit = recommendation
     ? messages.exitRecommendation.replace('{exitNumber}', recommendation.exitNumber).replace('{waiting}', recommendation.waiting)
-    : congestion?.pending ? messages.exitPending : congestion?.reason ?? '확인 불가';
+    : congestion?.pending ? messages.exitPending : messages.exitUnavailable;
   const firstTerminal = /^(?:1|T1|(?:인천(?:국제)?공항\s*)?제?\s*1\s*여객터미널)$/i.test(terminal);
   const conditions = {
     always: true,
@@ -40,18 +41,20 @@ function generateSteps(trip, airportInfo = {}) {
     flightNumber: trip.flightNumber,
     operatingFlightNumber,
     codeshareNotice,
-    bookingRef: trip.bookingRef,
+    checkinInstructions: bookingRef ? messages.checkinByReference : '',
+    checkinHighlightLabel: bookingRef ? messages.checkinReferenceLabel : messages.checkinPassportLabel,
+    checkinHighlightValue: bookingRef || messages.checkinByPassport,
     arrivalCity: trip.arrivalCity,
-    departureDisplay: hasDeparture ? timeFormat.format(departure) : '',
-    airportArrivalTarget: hasDeparture ? timeFormat.format(departure - 3 * 60 * 60 * 1000) : '',
+    departureDisplay: hasDeparture ? timeFormat.format(departure) : trip.departureDate ?? '',
+    airportArrivalTarget: hasDeparture ? timeFormat.format(departure - 3 * 60 * 60 * 1000)
+      : messages.airportArrivalTargetPending,
     terminal: terminal || reason,
     terminalAction: terminal ? messages.terminalKnown.replace('{terminal}', () => terminal) : messages.terminalUnknown,
     checkinCounter: String(airportInfo.checkinCounter ?? '').trim() || reason,
     gate: gate || reason,
     recommendedExit,
     exitNote: recommendation ? messages.exitNote : '',
-    exitAction: recommendation ? messages.exitKnown
-      : congestion?.pending ? messages.exitPendingAction : messages.exitUnknown,
+    exitAction: recommendation ? messages.exitKnown : messages.exitUnknown,
     preparationTopics: phone ? messages.preparationWithEsim : messages.preparationWithoutEsim,
     esimWarning: messages.esimWarning,
   };

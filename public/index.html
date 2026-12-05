@@ -3,10 +3,97 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
     <title>차근차근 공항</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script src="/js/setup.js" defer></script>
   </head>
   <body>
-    <h1>차근차근 공항</h1>
-    <a href="/trip.html">여행자 단계 카드 열기</a>
+    <main class="setup">
+      <header class="setup-header"><h1>차근차근 공항</h1></header>
+
+      <form id="booking-form" class="setup-section">
+        <label for="booking-email">예약 확인 메일 내용을 붙여넣어 주세요</label>
+        <textarea id="booking-email" rows="7" maxlength="12000" required></textarea>
+        <div class="setup-buttons">
+          <button type="button" id="insert-sample" class="previous">샘플 메일 넣기</button>
+          <button type="submit" id="parse-booking" class="next">AI로 정리하기</button>
+        </div>
+        <p id="booking-status" role="status"></p>
+      </form>
+
+      <form id="trip-form" class="setup-section" autocomplete="off" hidden>
+        <h2 id="review-title" tabindex="-1">예약 정보를 확인해 주세요</h2>
+        <div class="setup-fields" id="booking-fields">
+          <div><label for="travelerName">여행자 이름</label><input id="travelerName" name="travelerName" required maxlength="120"></div>
+          <div><label for="airline">항공사</label><input id="airline" name="airline" required maxlength="120"></div>
+          <div><label for="flightNumber">편명</label><input id="flightNumber" name="flightNumber" required maxlength="120" autocapitalize="characters" placeholder="예: 7C1301"></div>
+          <div><label for="bookingRef">예약번호 (선택)</label><input id="bookingRef" name="bookingRef" maxlength="120" autocapitalize="characters"></div>
+          <div><label for="departureDate">출발 날짜</label><input id="departureDate" name="departureDate" type="date" min="0001-01-01" max="9999-12-31" required></div>
+          <div class="departure-time-field">
+            <label for="departureTime">출발 시각 (선택)</label>
+            <input id="departureTime" name="departureTime" type="time">
+            <button type="button" id="retry-departure-time" class="previous" hidden>공항 정보로 다시 찾기</button>
+            <p id="departure-time-status" role="status"></p>
+          </div>
+          <div>
+            <label for="arrivalCity">도착 도시</label>
+            <input id="arrivalCity" name="arrivalCity" required maxlength="120">
+            <p id="arrival-airport" hidden></p>
+          </div>
+        </div>
+
+        <fieldset class="setup-group">
+          <legend>도착 국가</legend>
+          <div class="phone-options">
+            <label><input type="radio" name="arrivalCountry" value="JP" required> 일본</label>
+            <label><input type="radio" name="arrivalCountry" value="ZZ"> 다른 나라</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="setup-group">
+          <legend>휴대폰 종류</legend>
+          <div class="phone-options">
+            <label><input type="radio" name="phoneType" value="iphone" required> 아이폰</label>
+            <label><input type="radio" name="phoneType" value="galaxy"> 갤럭시</label>
+            <label><input type="radio" name="phoneType" value="none"> eSIM 안 씀</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="setup-group">
+          <legend>도와줄 사람</legend>
+          <p>없으면 비워두셔도 돼요</p>
+          <div class="setup-fields">
+            <div><label for="helperName">이름 (선택)</label><input id="helperName" name="helperName" maxlength="200"></div>
+            <div><label for="helperContact">연락처 (선택)</label><input id="helperContact" name="helperContact" maxlength="200"></div>
+          </div>
+        </fieldset>
+
+        <button type="submit" id="create-trip" class="next">안내 링크 만들기</button>
+        <p id="trip-status" role="status"></p>
+      </form>
+
+      <section id="share-screen" class="setup-section" aria-labelledby="share-title" hidden>
+        <h2 id="share-title" tabindex="-1">안내 링크가 준비됐어요</h2>
+        <div class="share-card">
+          <label for="traveler-link">여행자 링크</label>
+          <input id="traveler-link" type="url" readonly>
+          <div class="setup-buttons">
+            <button type="button" class="next" data-copy="traveler-link">링크 복사</button>
+            <button type="button" class="previous" data-share="traveler-link">공유하기</button>
+          </div>
+          <a id="open-trip" class="setup-open">지금 열어보기</a>
+        </div>
+        <div class="share-card" id="helper-card" hidden>
+          <label for="helper-link">도우미 링크</label>
+          <input id="helper-link" type="url" readonly>
+          <div class="setup-buttons">
+            <button type="button" class="next" data-copy="helper-link">링크 복사</button>
+            <button type="button" class="previous" data-share="helper-link">공유하기</button>
+          </div>
+        </div>
+        <p id="share-status" role="status"></p>
+      </section>
+    </main>
   </body>
 </html>
