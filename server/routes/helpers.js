@@ -1,9 +1,8 @@
 const { createHash } = require('node:crypto');
 const express = require('express');
 const pool = require('../db');
-const { generateSteps, presentStep } = require('../services/steps');
-const { getFlightInfo, getCachedFlightInfo } = require('../services/airport');
-const { currentStepNumber, effectiveDeparture, flightIdentity } = require('../services/trip-view');
+const { generateSteps, presentStep, departureAirportName, departureTerminalName } = require('../services/steps');
+const { currentStepNumber, effectiveDeparture, flightIdentity, readTripFlight, readCachedTripFlight } = require('../services/trip-view');
 const { replyOptions, validRequestId } = require('../services/help');
 
 const router = express.Router();
@@ -19,6 +18,7 @@ router.param('helperToken', async (req, res, next, token) => {
   const { rows: [trip] } = await pool.query(`
     SELECT trips.id, traveler_name AS "travelerName", flight_number AS "flightNumber", airline,
       departure_at AS "departureAt", to_char(departure_date, 'YYYY-MM-DD') AS "departureDate",
+      departure_airport AS "departureAirport",
       arrival_country AS "arrivalCountry", phone_type AS "phoneType", current_step AS "currentStep",
       current_step_id AS "currentStepId", completed_steps AS "completedSteps", traveler_cards AS "travelerCards",
       duty_free_purchase AS "dutyFreePurchase"
@@ -32,9 +32,9 @@ router.param('helperToken', async (req, res, next, token) => {
 
 router.get('/:helperToken', async (req, res) => {
   const { trip } = req;
-  const lookup = req.query.cached === '1' ? getCachedFlightInfo : getFlightInfo;
+  const lookup = req.query.cached === '1' ? readCachedTripFlight : readTripFlight;
   const [flight, { rows: requests }] = await Promise.all([
-    lookup(trip.flightNumber, trip.departureDate),
+    lookup(trip),
     pool.query(`
       SELECT id, step_number AS "stepNumber", step_id AS "stepId",
         step_title AS "stepTitle", created_at AS "createdAt",
@@ -48,7 +48,7 @@ router.get('/:helperToken', async (req, res) => {
   const currentStep = currentStepNumber(trip, steps);
   const complete = new Set(trip.completedSteps);
   const { operatingFlightNumber } = flightIdentity(trip, flight);
-  const changes = [flight.delayed && '지연', flight.gateChanged && '게이트 변경'].filter(Boolean);
+  const changes = [flight.cancelled ? '결항' : flight.delayed && '지연', flight.gateChanged && '게이트 변경'].filter(Boolean);
   const reportedStatus = /^(?:normal|on[ -]?time|정시)$/i.test(flight.status ?? '') ? '정상' : flight.status;
   res.json({
     travelerName: trip.travelerName || '여행자',
@@ -60,8 +60,12 @@ router.get('/:helperToken', async (req, res) => {
       operatingFlightNumber,
       departureAt: effectiveDeparture(trip, flight),
       departureDate: trip.departureDate,
-      terminal: flight.terminal || null,
+      airportName: departureAirportName(trip),
+      terminal: departureTerminalName(trip, flight) || null,
       gate: flight.gate || null,
+      checkinCounter: flight.checkinCounter || null,
+      estimatedDepartureTime: flight.estimatedDepartureTime || null,
+      locationFallback: trip.departureAirport === 'GMP' ? '공항 안내 모니터에서 확인하세요' : '확인 중',
       status: changes.join(' · ') || reportedStatus || (flight.available ? '정상' : null),
     },
     steps: steps.map(({ id, title }, index) => ({

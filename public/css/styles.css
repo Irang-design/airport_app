@@ -341,6 +341,14 @@ dialog button { width: 100%; margin-top: 20px; }
 .help-dialog .help-menu button { margin: 0; }
 .help-source { font-size: 1rem; }
 .trip-ask { width: 100%; margin-top: 20px; }
+.phase-label { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.airport-badge {
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: #edf4ff;
+  color: var(--blue);
+  font-size: .8rem;
+}
 .ask-guide, .ask-examples, .ask-answer { display: grid; gap: 10px; }
 .ask-guide label { font-weight: 800; }
 .ask-guide textarea {

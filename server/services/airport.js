@@ -1,21 +1,23 @@
 const pool = require('../db');
 const { DATA_GO_KR_SERVICE_KEY } = require('../config');
 
-const API_BASE = 'https://apis.data.go.kr/B551177/';
-const FLIGHT_PATH = 'statusOfAllFltDeOdp/getFltDeparturesDeOdp';
+const API_BASE = 'https://apis.data.go.kr/';
+const FLIGHT_PATH = 'B551177/statusOfAllFltDeOdp/getFltDeparturesDeOdp';
+const GIMPO_FLIGHT_PATH = 'B551178/flight-search/info';
 const TERMINALS = new Map([
   ['P01', '제1여객터미널'],
   ['P02', '제1여객터미널'], // Passengers departing from the concourse start at T1.
   ['P03', '제2여객터미널'],
 ]);
 const CONGESTION_PATHS = new Map([
-  ['제1여객터미널', 'statusOfDepartureCongestion/getDepartureCongestion'],
-  ['제2여객터미널', 'statusOfDepartureCongestionT2/getDepartureCongestionT2'],
+  ['제1여객터미널', 'B551177/statusOfDepartureCongestion/getDepartureCongestion'],
+  ['제2여객터미널', 'B551177/statusOfDepartureCongestionT2/getDepartureCongestionT2'],
 ]);
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
 const TOO_EARLY = { available: false, reason: '출발 6일 전부터 공항 정보를 불러와요' };
+const GIMPO_TOO_EARLY = { available: false, reason: '김포공항 운항 정보는 출발 당일에 불러와요' };
 const FLIGHT_UNAVAILABLE = { available: false, reason: '공항 정보를 불러오지 못했어요' };
 const CONGESTION_UNAVAILABLE = { available: false, reason: '확인 불가' };
 const pendingFlights = new Map();
@@ -153,12 +155,55 @@ async function listDepartures(date, filter) {
   return rows.map(formatFlight).filter((flight) => flight.flightNumber && flight.departureDate === date);
 }
 
-async function readFlightCache(flightNumber, date) {
+function gimpoTime(value) {
+  const time = String(value ?? '').trim().replace(':', '');
+  if (!/^\d{1,4}$/.test(time)) return '';
+  const hhmm = time.padStart(4, '0');
+  return /^(?:[01]\d|2[0-3])[0-5]\d$/.test(hhmm) ? `${hhmm.slice(0, 2)}:${hhmm.slice(2)}` : '';
+}
+
+async function listGimpoDepartures(flightNumber, date = dateInSeoul()) {
+  const flight = normalizeFlightNumber(flightNumber);
+  if (!flight || date !== dateInSeoul()) return [];
+  const rows = await requestRows(GIMPO_FLIGHT_PATH, {
+    schLineType: 'I', schIOType: 'O', schAirCode: 'GMP',
+    schStTime: '0000', schEdTime: '2359', schFln: flight, numOfRows: '10',
+  }, true);
+  // The response has times but no service date. Do not assume a date across midnight.
+  if (date !== dateInSeoul()) return [];
+  return rows.filter((row) => row?.airport === 'GMP' && row.io === 'O'
+    && ['국제', 'I'].includes(row.line) && normalizeFlightNumber(row.airFln) === flight)
+    .map((row) => {
+      const description = `${row.rmkKor ?? ''} ${row.rmkEng ?? ''}`;
+      const delayed = /지연|\bDLY\b|DELAY/i.test(description);
+      const cancelled = /결항|\bCNL\b|CANCEL/i.test(description);
+      return {
+        available: true,
+        departureAirport: 'GMP',
+        flightNumber: flight,
+        masterFlightNumber: '',
+        departureDate: date,
+        departureTime: gimpoTime(row.std),
+        estimatedDepartureTime: gimpoTime(row.etd),
+        destinationCode: String(row.city ?? '').trim().toUpperCase(),
+        destinationName: String(row.arrivedKor ?? '').trim(),
+        airline: String(row.airlineKorean || row.airlineEnglish || '').trim(),
+        terminal: '김포공항 국제선 청사',
+        gate: String(row.gate ?? '').trim(),
+        checkinCounter: String(row.counter ?? row.checkinCounter ?? row.chkinRange ?? '').trim(),
+        status: cancelled ? '결항' : delayed ? '지연' : String(row.rmkKor ?? '').trim(),
+        delayed, cancelled,
+        gateChanged: /(?:탑승구|게이트)\s*변경|gate\s*chang/i.test(description),
+      };
+    });
+}
+
+async function readFlightCache(flightNumber, date, departureAirport) {
   try {
     const result = await pool?.query(`
       SELECT flight_data, fetched_at >= now() - interval '5 minutes' AS fresh
-      FROM airport_flight_cache WHERE flight_number = $1 AND departure_date = $2
-    `, [flightNumber, date]);
+      FROM airport_flight_cache WHERE flight_number = $1 AND departure_date = $2 AND departure_airport = $3
+    `, [flightNumber, date, departureAirport]);
     return result?.rows[0];
   } catch {
     console.warn('운항 정보 캐시를 읽지 못했어요.');
@@ -166,14 +211,15 @@ async function readFlightCache(flightNumber, date) {
   }
 }
 
-async function getCachedFlightInfo(flightNumber, date) {
-  const cached = await readFlightCache(normalizeFlightNumber(flightNumber), date);
+async function getCachedFlightInfo(flightNumber, date, departureAirport = 'ICN') {
+  const cached = await readFlightCache(normalizeFlightNumber(flightNumber), date, departureAirport);
+  if (departureAirport === 'GMP' && (!cached?.fresh || date !== dateInSeoul())) return FLIGHT_UNAVAILABLE;
   const flight = cached?.flight_data?.result;
   return flight?.available ? flight : FLIGHT_UNAVAILABLE;
 }
 
-async function readFlight(flightNumber, date, retryMissingTime) {
-  const cached = await readFlightCache(flightNumber, date);
+async function readFlight(flightNumber, date, retryMissingTime, departureAirport) {
+  const cached = await readFlightCache(flightNumber, date, departureAirport);
   const cachedFlight = cached?.flight_data?.result;
   if (cached?.fresh && cachedFlight?.available === true
     && Object.hasOwn(cachedFlight, 'masterFlightNumber')
@@ -183,10 +229,11 @@ async function readFlight(flightNumber, date, retryMissingTime) {
   let result = FLIGHT_UNAVAILABLE;
   let complete = false;
   try {
-    const flights = await listDepartures(date, { flightId: flightNumber });
+    const flights = departureAirport === 'GMP'
+      ? await listGimpoDepartures(flightNumber, date) : await listDepartures(date, { flightId: flightNumber });
     const match = flights.find((flight) => flight.flightNumber === flightNumber);
     if (match) {
-      result = match;
+      result = { ...match, departureAirport };
       complete = true;
       const master = match.masterFlightNumber;
       if (master && master !== flightNumber) {
@@ -197,7 +244,7 @@ async function readFlight(flightNumber, date, retryMissingTime) {
         }
         complete = Boolean(operatingFlight);
         result = {
-          ...match,
+          ...result,
           operatingAirline: operatingFlight?.airline ?? '',
           terminal: operatingFlight?.terminal ?? '',
           checkinCounter: operatingFlight?.checkinCounter ?? '',
@@ -217,29 +264,36 @@ async function readFlight(flightNumber, date, retryMissingTime) {
 
   try {
     await pool?.query(`
-      INSERT INTO airport_flight_cache (flight_number, departure_date, flight_data)
-      VALUES ($1, $2, $3)
-      ON CONFLICT (flight_number, departure_date)
+      INSERT INTO airport_flight_cache (flight_number, departure_date, flight_data, departure_airport)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (departure_airport, flight_number, departure_date)
       DO UPDATE SET flight_data = EXCLUDED.flight_data, fetched_at = EXCLUDED.fetched_at
     `, [flightNumber, date, JSON.stringify({
       result,
       lastKnownGate: result.gate || previousGate,
       retriedMissingTime: retryMissingTime,
-    })]);
+    }), departureAirport]);
   } catch {
     console.warn('운항 정보 캐시를 저장하지 못했어요.');
   }
   return result;
 }
 
-async function getFlightInfo(flightNumber, departureDate, now = new Date(), { retryMissingTime = false } = {}) {
-  const offset = dayOffset(departureDate, now);
+async function getFlightInfo(flightNumber, departureDate, now = new Date(), {
+  retryMissingTime = false, departureAirport = 'ICN',
+} = {}) {
+  if (departureAirport === 'GMP') {
+    const today = dateInSeoul();
+    if (departureDate !== today) return departureDate > today ? GIMPO_TOO_EARLY : FLIGHT_UNAVAILABLE;
+  }
+  const offset = departureAirport === 'GMP' ? 0 : dayOffset(departureDate, now);
   if (offset > 6) return TOO_EARLY;
   const normalized = normalizeFlightNumber(flightNumber);
   if (!normalized || !Number.isFinite(offset) || offset < -3) return FLIGHT_UNAVAILABLE;
-  const key = `${normalized}:${departureDate}`;
+  const key = `${departureAirport}:${normalized}:${departureDate}`;
   if (!pendingFlights.has(key)) {
-    pendingFlights.set(key, readFlight(normalized, departureDate, retryMissingTime).finally(() => pendingFlights.delete(key)));
+    pendingFlights.set(key, readFlight(normalized, departureDate, retryMissingTime, departureAirport)
+      .finally(() => pendingFlights.delete(key)));
   }
   return pendingFlights.get(key);
 }
@@ -301,4 +355,4 @@ async function getDepartureCongestion(value, now = new Date()) {
   return rankDepartureExits(terminal, await cached.rows, now);
 }
 
-module.exports = { dateInSeoul, getFlightInfo, getCachedFlightInfo, getDepartureCongestion, listDepartures };
+module.exports = { dateInSeoul, getFlightInfo, getCachedFlightInfo, getDepartureCongestion, listDepartures, listGimpoDepartures };

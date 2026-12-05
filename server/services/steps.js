@@ -1,5 +1,5 @@
 const { steps: templates, messages, phones, entry, dutyFreeFloors } = require('../data/steps.json');
-const { maps } = require('../data/airport-reference.json');
+const { maps, gimpo } = require('../data/airport-reference.json');
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
@@ -7,12 +7,34 @@ const timeFormat = new Intl.DateTimeFormat('ko-KR', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
+function incheonTerminalKey(terminal) {
+  if (/^(?:1|T1|P01|(?:인천(?:국제)?공항\s*)?제?\s*1\s*여객터미널)$/i.test(terminal)) return 'T1';
+  if (/^(?:2|T2|P03|(?:인천(?:국제)?공항\s*)?제?\s*2\s*여객터미널)$/i.test(terminal)) return 'T2';
+  return 'unknown';
+}
+
+function departureAirportName(trip) {
+  return trip.departureAirport === 'GMP' ? gimpo.name : '인천공항';
+}
+
+function departureTerminalName(trip, flight) {
+  if (trip.departureAirport === 'GMP') return gimpo.terminal;
+  const terminal = String(flight.terminal ?? '').trim();
+  const key = incheonTerminalKey(terminal);
+  if (key === 'T1') return '인천공항 제1여객터미널';
+  if (key === 'T2') return '인천공항 제2여객터미널';
+  if (!terminal || /^인천(?:국제)?공항/.test(terminal)) return terminal;
+  return `인천공항 ${terminal}`;
+}
+
 function generateSteps(trip, airportInfo = {}) {
   const phone = Object.hasOwn(phones, trip.phoneType) ? phones[trip.phoneType] : null;
   const japan = trip.arrivalCountry === 'JP';
   const departure = trip.departureAt ? new Date(trip.departureAt).getTime() : NaN;
   const hasDeparture = Number.isFinite(departure);
-  const terminal = String(airportInfo.terminal ?? '').trim();
+  const departureAirport = trip.departureAirport ?? 'ICN';
+  const isGimpo = departureAirport === 'GMP';
+  const terminal = departureTerminalName(trip, airportInfo);
   const gate = String(airportInfo.gate ?? '').trim();
   const bookingRef = trip.bookingRef?.trim();
   const reason = airportInfo.reason ?? (airportInfo.available
@@ -29,14 +51,13 @@ function generateSteps(trip, airportInfo = {}) {
   const recommendedExit = recommendation
     ? messages.exitRecommendation.replace('{exitNumber}', recommendation.exitNumber).replace('{waiting}', recommendation.waiting)
     : congestion?.pending ? messages.exitPending : messages.exitUnavailable;
-  const firstTerminal = /^(?:1|T1|P01|(?:인천(?:국제)?공항\s*)?제?\s*1\s*여객터미널)$/i.test(terminal);
-  const secondTerminal = /^(?:2|T2|P03|(?:인천(?:국제)?공항\s*)?제?\s*2\s*여객터미널)$/i.test(terminal);
-  const terminalKey = firstTerminal ? 'T1' : secondTerminal ? 'T2' : 'unknown';
-  const mapUrl = maps[terminalKey];
+  const terminalKey = isGimpo ? 'GMP' : incheonTerminalKey(String(airportInfo.terminal ?? '').trim());
+  const mapUrl = isGimpo ? gimpo.map : maps[terminalKey];
+  const locationFallback = isGimpo ? messages.gimpoMonitor : reason;
   const conditions = {
     always: true,
     hasEsim: Boolean(phone),
-    needsShuttle: firstTerminal && /^\d+$/.test(gate) && Number(gate) >= 101,
+    needsShuttle: terminalKey === 'T1' && /^\d+$/.test(gate) && Number(gate) >= 101,
   };
   const values = {
     ...phone,
@@ -53,10 +74,10 @@ function generateSteps(trip, airportInfo = {}) {
     departureDisplay: hasDeparture ? timeFormat.format(departure) : trip.departureDate ?? '',
     airportArrivalTarget: hasDeparture ? timeFormat.format(departure - 3 * 60 * 60 * 1000)
       : messages.airportArrivalTargetPending,
-    terminal: terminal || reason,
+    terminal: terminal || `인천공항 · ${reason}`,
     terminalAction: terminal ? messages.terminalKnown.replace('{terminal}', () => terminal) : messages.terminalUnknown,
-    checkinCounter: String(airportInfo.checkinCounter ?? '').trim() || reason,
-    gate: gate || reason,
+    checkinCounter: String(airportInfo.checkinCounter ?? '').trim() || locationFallback,
+    gate: gate || locationFallback,
     helpGatePhrase: gate ? messages.helpGate.replace('{gate}', () => gate) : messages.helpGateUnknown,
     helpTerminalPhrase: terminal
       ? messages.helpTerminal.replace('{terminal}', () => terminal) : messages.helpTerminalUnknown,
@@ -73,7 +94,9 @@ function generateSteps(trip, airportInfo = {}) {
     const note = item?.note && fill(item.note);
     return value ? { label: fill(item.label), value, ...(note && { note }) } : null;
   };
-  return templates.filter(({ condition }) => conditions[condition]).map((step) => ({
+  return templates
+    .filter(({ condition, onlyAirport }) => conditions[condition] && (!onlyAirport || onlyAirport === departureAirport))
+    .map((step) => isGimpo ? { ...step, ...step.gimpo } : step).map((step) => ({
     id: step.id,
     phase: step.phase,
     title: fill(step.title),
@@ -82,17 +105,18 @@ function generateSteps(trip, airportInfo = {}) {
     details: step.details.map(fill).filter(Boolean),
     highlight: renderHighlight(step.highlight),
     extraHighlight: renderHighlight(step.extraHighlight),
-    ...(step.pickupByTerminal
+    ...(!isGimpo && (step.pickupByTerminal
       ? { floor: step.pickupByTerminal[terminalKey].floor }
-      : step.floor && { floor: step.floor }),
+      : step.floor && { floor: step.floor })),
     ...(step.phase === '공항에서' && mapUrl && { mapUrl }),
-    ...(step.showDutyFreeFloors && { dutyFreeFloors: {
+    ...(!isGimpo && step.showDutyFreeFloors && { dutyFreeFloors: {
       lines: dutyFreeFloors[terminalKey], source: dutyFreeFloors.source,
     } }),
     ...(step.purchase && { purchase: {
       ...step.purchase,
       say: step.purchase.say.replace('{dutyFreePickupAction}', () => step.pickupByTerminal[terminalKey].say),
-      details: [step.pickupByTerminal[terminalKey].location, ...step.purchase.details].filter(Boolean),
+      details: step.pickupByTerminal[terminalKey].details
+        ?? [step.pickupByTerminal[terminalKey].location, ...step.purchase.details].filter(Boolean),
     } }),
     ...(step.checklist && {
       checklist: step.checklist.filter(({ condition }) => conditions[condition ?? 'always'])
@@ -105,4 +129,4 @@ function presentStep(step, dutyFreePurchase) {
   return step?.purchase && dutyFreePurchase === true ? { ...step, ...step.purchase } : step;
 }
 
-module.exports = { generateSteps, presentStep };
+module.exports = { generateSteps, presentStep, departureAirportName, departureTerminalName };

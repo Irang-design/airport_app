@@ -19,6 +19,7 @@ const shareScreen = document.querySelector('#share-screen');
 const shareStatus = document.querySelector('#share-status');
 const reviewFields = document.querySelectorAll('#booking-fields input');
 const countryChoices = tripForm.querySelectorAll('input[name="arrivalCountry"]');
+const airportChoices = tripForm.querySelectorAll('input[name="departureAirport"]');
 const flightField = document.getElementById('flightNumber');
 const dateField = document.getElementById('departureDate');
 const timeField = document.getElementById('departureTime');
@@ -100,18 +101,43 @@ for (const field of reviewFields) {
 }
 flightField.addEventListener('blur', validateFlightNumber);
 
+function selectedDepartureAirport() {
+  return Array.from(airportChoices).find((choice) => choice.checked)?.value;
+}
+
+for (const choice of airportChoices) {
+  choice.addEventListener('change', () => {
+    timeStatus.textContent = '';
+    if (fieldSources.departureTime === 'airport') {
+      timeField.value = '';
+      delete fieldSources.departureTime;
+      showFieldHint(timeField);
+    }
+    if (!timeField.value) {
+      timeLookupFailed = Boolean(flightField.value && dateField.value);
+      retryTimeButton.hidden = !timeLookupFailed;
+    }
+  });
+}
+
 retryTimeButton.addEventListener('click', async () => {
   validateFlightNumber();
   if (!flightField.reportValidity() || !dateField.reportValidity()) return;
   const flightNumber = flightField.value;
   const departureDate = dateField.value;
+  const departureAirport = selectedDepartureAirport();
+  if (!departureAirport) {
+    timeStatus.textContent = '출발 공항을 먼저 선택해 주세요.';
+    airportChoices[0].focus();
+    return;
+  }
   const inputsMatch = () => flightField.value === flightNumber
-    && dateField.value === departureDate && !timeField.value;
+    && dateField.value === departureDate && selectedDepartureAirport() === departureAirport && !timeField.value;
 
   retryTimeButton.disabled = true;
   timeStatus.textContent = '출발 시각을 찾고 있어요…';
   try {
-    const result = await postJson('/api/booking/departure-time', { flightNumber, departureDate });
+    const result = await postJson('/api/booking/departure-time', { flightNumber, departureDate, departureAirport });
     if (!inputsMatch()) return;
     if (result.departureTime) {
       timeField.value = result.departureTime;
@@ -163,6 +189,7 @@ bookingForm.addEventListener('submit', async (event) => {
       choice.checked = Boolean(booking.arrivalCountry)
         && choice.value === (booking.arrivalCountry === 'JP' ? 'JP' : 'ZZ');
     }
+    for (const choice of airportChoices) choice.checked = choice.value === booking.departureAirport;
     arrivalAirport.hidden = !booking.arrivalAirport;
     arrivalAirport.textContent = booking.arrivalAirport ? `도착 공항 코드 ${booking.arrivalAirport}` : '';
     email.value = '';
@@ -195,6 +222,11 @@ tripForm.addEventListener('submit', async (event) => {
   if (!tripForm.reportValidity()) return;
 
   const data = Object.fromEntries(Array.from(new FormData(tripForm), ([name, value]) => [name, value.trim()]));
+  if (data.departureAirport === 'GMP' && data.arrivalCountry !== 'JP') {
+    tripStatus.textContent = '김포공항 출발 안내는 일본행 항공편을 지원해요.';
+    countryChoices[0].focus();
+    return;
+  }
   createButton.disabled = true;
   tripStatus.textContent = '안내 링크를 만들고 있어요…';
   try {

@@ -18,8 +18,8 @@ router.post('/parse', express.json({ limit: '96kb' }), async (req, res) => {
 
 router.post('/departure-time', express.json({ limit: '4kb' }), async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const { flightNumber, departureDate } = req.body ?? {};
-  res.json(await lookupDepartureTime(flightNumber, departureDate, { retryMissingTime: true }));
+  const { flightNumber, departureDate, departureAirport } = req.body ?? {};
+  res.json(await lookupDepartureTime(flightNumber, departureDate, { retryMissingTime: true, departureAirport }));
 });
 
 module.exports = router;

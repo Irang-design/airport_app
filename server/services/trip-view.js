@@ -1,4 +1,13 @@
 const { generateSteps } = require('./steps');
+const { getFlightInfo, getCachedFlightInfo } = require('./airport');
+
+function readTripFlight(trip, now) {
+  return getFlightInfo(trip.flightNumber, trip.departureDate, now, { departureAirport: trip.departureAirport });
+}
+
+function readCachedTripFlight(trip) {
+  return getCachedFlightInfo(trip.flightNumber, trip.departureDate, trip.departureAirport);
+}
 
 function effectiveDeparture(trip, flight) {
   if (trip.departureAt) return trip.departureAt;
@@ -24,4 +33,4 @@ function flightIdentity(trip, flight) {
   return { operatingFlightNumber, airline: airline || '' };
 }
 
-module.exports = { effectiveDeparture, currentStepNumber, flightIdentity };
+module.exports = { effectiveDeparture, currentStepNumber, flightIdentity, readTripFlight, readCachedTripFlight };

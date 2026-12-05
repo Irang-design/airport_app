@@ -13,8 +13,10 @@ function stepHelp(trip, flight, step) {
   const { operatingFlightNumber, airline } = flightIdentity(trip, flight);
   const flightLabel = [airline, operatingFlightNumber].filter(Boolean).join(' ');
   const checkin = ['checkin-counter', 'checkin-bag-drop'].includes(step.id);
+  const gmp = trip.departureAirport === 'GMP';
   const official = step.phase === '도착해서' ? references.arrival
-    : [...(checkin ? references.checkin : []), ...references.departure];
+    : [...(checkin ? (gmp ? references.gimpo.checkin : references.checkin) : []),
+      ...(gmp ? references.gimpo.help : references.departure)];
   return {
     korean: `도움이 필요해요. ${flightLabel} 탑승객입니다. ${step.helpPhrase}`,
     needsJapanese: trip.arrivalCountry === 'JP' && step.phase === '도착해서',

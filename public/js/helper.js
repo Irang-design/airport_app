@@ -62,7 +62,7 @@ function initializeNotifications() {
   if (notificationInitialized || !window.Notification) return;
   notificationInitialized = true;
   if (navigator.serviceWorker) {
-    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=8b', { scope: '/helper.html' })
+    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=9', { scope: '/helper.html' })
       .then(() => navigator.serviceWorker.ready).catch(() => null);
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'HELPER_CLIENT_ID') notificationClientId = event.data.clientId;
@@ -222,8 +222,13 @@ function renderDashboard(data) {
     ? flight.flightNumber : `${flight.flightNumber} · 실제 운항편 ${flight.operatingFlightNumber}`);
   setText('flight-departure', flight.departureAt
     ? schedule.format(new Date(flight.departureAt)) : `${flight.departureDate} · 시각 확인 중`);
-  setText('flight-terminal', flight.terminal || '확인 중');
-  setText('flight-gate', flight.gate || '확인 중');
+  setText('flight-estimated', flight.estimatedDepartureTime || '');
+  for (const id of ['flight-estimated-label', 'flight-estimated']) {
+    document.getElementById(id).hidden = !flight.estimatedDepartureTime;
+  }
+  setText('flight-terminal', flight.terminal || `${flight.airportName} · 터미널 확인 중`);
+  setText('flight-counter', flight.checkinCounter || flight.locationFallback);
+  setText('flight-gate', flight.gate || flight.locationFallback);
   setText('flight-status', flight.status || '확인 중');
   trackFlight.href = `https://www.flightradar24.com/data/flights/${encodeURIComponent(flight.operatingFlightNumber)}`;
   replyOptions = data.replyOptions;

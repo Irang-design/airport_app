@@ -1,4 +1,5 @@
 const group = document.querySelector('#group');
+const airportBadge = document.querySelector('#airport-badge');
 const progress = document.querySelector('#progress');
 const progressText = document.querySelector('#progress-text');
 const title = document.querySelector('#step-title');
@@ -27,6 +28,7 @@ let currentStep = 1;
 let canNotifyHelper = false;
 let checkedItems = {};
 let dutyFreePurchase = null;
+let airportName = '';
 let saving = false;
 const checkboxes = new Map();
 
@@ -62,6 +64,8 @@ function renderStep() {
   const step = base?.purchase && dutyFreePurchase === true ? { ...base, ...base.purchase } : base;
   const stepNumber = Math.min(currentStep, steps.length);
   group.textContent = step?.phase ?? '완료';
+  airportBadge.hidden = step?.phase !== '공항에서' || !airportName;
+  airportBadge.textContent = airportName ? `✈️ ${airportName}` : '';
   progressText.textContent = `${stepNumber} / ${steps.length}단계`;
   progress.max = steps.length;
   progress.value = stepNumber;
@@ -166,7 +170,7 @@ async function loadTrip() {
     }
     if (!response.ok) throw new Error();
     const trip = await response.json();
-    ({ steps, currentStep, checklist: checkedItems, canNotifyHelper, dutyFreePurchase } = trip);
+    ({ steps, currentStep, checklist: checkedItems, canNotifyHelper, dutyFreePurchase, airportName } = trip);
     const flightAlert = document.querySelector('#flight-alert');
     flightAlert.textContent = trip.flightAlerts?.join(' ') ?? '';
     flightAlert.hidden = !flightAlert.textContent;

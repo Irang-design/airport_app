@@ -2,7 +2,7 @@
   "messages": {
     "codeshareCheckin": "공동운항편은 키오스크가 안 될 수 있어요. 안 되면 항공사 카운터로 가세요.",
     "helpTerminal": "{terminal}으로 가는 길을 찾고 있어요.",
-    "helpTerminalUnknown": "출발 터미널로 가는 길을 찾고 있어요.",
+    "helpTerminalUnknown": "인천공항에서 출발 터미널로 가는 길을 찾고 있어요.",
     "helpGate": "{gate}번 탑승구를 찾고 있어요.",
     "helpGateUnknown": "탑승구를 찾고 있어요.",
     "airportArrivalTargetPending": "출발 시각을 확인하면 공항 도착 목표 시각을 알려드려요",
@@ -18,8 +18,9 @@
     "exitNote": "실시간 참고 정보예요. 현장 안내를 함께 확인하세요.",
     "codeshareNotice": "이 항공편은 {operatingAirline} {operatingFlightNumber}으로 운항해요. {operatingAirline} 카운터로 가세요",
     "codeshareUnknownAirline": "실제 운항 편명은 {operatingFlightNumber}예요. 공항 전광판에서 체크인 카운터를 확인하세요.",
-    "terminalKnown": "{terminal} 출발층으로 가세요.",
-    "terminalUnknown": "출발할 터미널을 확인하세요.",
+    "terminalKnown": "{terminal} 출발층(3층)으로 가세요.",
+    "terminalUnknown": "인천공항에서 출발할 터미널을 확인하세요.",
+    "gimpoMonitor": "공항 안내 모니터에서 확인하세요",
     "exitKnown": "추천 출국장을 확인하고 이동하세요.",
     "exitUnknown": "출국장 안내를 확인하세요.",
     "preparationWithEsim": "eSIM 설치와 도착 국가 입국 준비",
@@ -95,6 +96,12 @@
   },
   {
     "id": "terminal", "phase": "공항에서", "condition": "always",
+    "gimpo": {
+      "title": "공항 가기",
+      "say": "김포공항은 국내선 청사와 국제선 청사가 따로 있어요. 꼭 국제선 청사로 가세요.",
+      "details": ["팁: 국내선 청사로 잘못 왔다면 여객청사행 무료 셔틀버스로 약 5분이에요."],
+      "helpPhrase": "김포공항 국제선 청사로 가는 길을 찾고 있어요."
+    },
     "helpPhrase": "{helpTerminalPhrase}",
     "title": "터미널 찾기",
     "say": "{terminalAction}",
@@ -104,6 +111,15 @@
   },
   {
     "id": "checkin-counter", "phase": "공항에서", "condition": "always",
+    "gimpo": {
+      "title": "체크인",
+      "say": "국제선 청사 2층에서 체크인하세요.",
+      "details": [
+        "김포공항 국제선 청사 2층에서 탑승권을 받고 맡길 짐이 있으면 부치세요.",
+        "팁: 몸이 불편하면 2층 70번 교통약자 전용 카운터를 이용할 수 있어요.",
+        "{codeshareCheckin}"
+      ]
+    },
     "floor": "3F",
     "helpPhrase": "체크인 카운터를 찾고 있어요.",
     "title": "체크인 카운터 찾기",
@@ -114,6 +130,7 @@
   },
   {
     "id": "checkin-bag-drop", "phase": "공항에서", "condition": "always",
+    "onlyAirport": "ICN",
     "floor": "3F",
     "helpPhrase": "키오스크 사용을 도와주세요.",
     "title": "셀프 체크인·백드랍",
@@ -123,6 +140,7 @@
   },
   {
     "id": "departure-exit", "phase": "공항에서", "condition": "always",
+    "onlyAirport": "ICN",
     "helpPhrase": "출국장 입구를 찾고 있어요.",
     "title": "출국장 선택",
     "say": "{exitAction}",
@@ -131,6 +149,10 @@
   },
   {
     "id": "security", "phase": "공항에서", "condition": "always",
+    "gimpo": {
+      "say": "3층 출국장으로 가세요.",
+      "details": ["김포공항 국제선 청사 3층에서 보안검색과 출국심사를 받아요."]
+    },
     "floor": "3F",
     "helpPhrase": "출국장 입구를 찾고 있어요.",
     "title": "보안검색·출국심사",
@@ -161,11 +183,16 @@
         "floor": "3F", "say": "출국심사를 마치고 3층 면세구역의 면세품 인도장으로 가세요.",
         "location": "동편(267~273번 탑승구 근처)과 서편(227~230번 탑승구 근처) 두 곳이 있어요."
       },
-      "unknown": { "say": "출국심사를 마치고 교환권에 적힌 면세품 인도장으로 가세요." }
+      "unknown": { "say": "출국심사를 마치고 교환권에 적힌 면세품 인도장으로 가세요." },
+      "GMP": {
+        "say": "출국심사를 마친 뒤 면세구역의 면세품 인도장으로 가세요.",
+        "details": ["면세점에서 받은 안내 문자에서 위치를 확인하세요."]
+      }
     }
   },
   {
     "id": "shuttle-train", "phase": "공항에서", "condition": "needsShuttle",
+    "onlyAirport": "ICN",
     "helpPhrase": "탑승동으로 가는 셔틀트레인을 찾고 있어요.",
     "title": "탑승동으로 이동",
     "say": "셔틀트레인을 타고 탑승동으로 이동하세요.",
