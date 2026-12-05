@@ -384,6 +384,93 @@ dialog button { width: 100%; margin-top: 20px; }
 .help-waiting { margin-bottom: 12px; font-size: .875rem; }
 .helper-current-card h3 { margin: 0 0 8px; font-size: 1.25rem; }
 .helper-highlight-value { font-size: 1.35rem; font-weight: 800; }
+.journey-button { width: 100%; margin-top: 12px; }
+.journey-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 23px;
+  list-style: none;
+  border-left: 3px solid var(--line);
+}
+
+.journey-list li { position: relative; min-width: 0; }
+.journey-list li::before {
+  position: absolute;
+  top: 21px;
+  left: -31px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--blue);
+  border-radius: 50%;
+  background: #fff;
+  content: '';
+}
+
+.journey-list .journey-here::before { background: var(--blue); }
+.journey-node {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  color: inherit;
+  background: #fff;
+  text-align: start;
+}
+
+.journey-here .journey-node { border-color: var(--blue); background: #edf4ff; }
+.journey-upcoming .journey-node { color: #526078; background: #f8fafc; }
+.journey-details, .journey-time, .journey-state, .checklist-extra { font-size: .875rem; }
+.journey-time, .journey-state { font-weight: 800; }
+.compact-journey .journey-node { font-size: .9rem; }
+.compact-journey .journey-details, .compact-journey .journey-time, .compact-journey .journey-state { font-size: .8rem; }
+.checklist-practice { width: 100%; text-align: start; }
+.checklist-extra { display: grid; gap: 6px; padding: 8px 12px 4px; color: #334965; }
+#mobile-checkin-notice { margin: 0 0 12px; font-weight: 800; }
+
+.practice-dialog { width: min(680px, calc(100% - 24px)); max-height: calc(100dvh - 24px); }
+.practice-disclaimer, .practice-count { margin: 0 0 8px; font-weight: 800; }
+.practice-board {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 5px solid #6b7280;
+  border-radius: 16px;
+  background: #f1f3f6;
+}
+
+.practice-buttons, .practice-notes { display: grid; gap: 8px; }
+.practice-notes { margin-block: 12px; }
+.practice-callout { justify-self: start; padding: 4px 10px; border-radius: 10px; background: #ffe696; }
+.practice-dialog button { margin-top: 0; }
+.practice-target { outline: 3px solid #ad7800; outline-offset: 2px; }
+.practice-visual, .practice-icon { display: grid; place-items: center; font-size: 2.25rem; }
+.practice-visual { min-height: 75px; background: #e2e7ef; border-radius: 8px; }
+.practice-tags { display: grid; gap: 8px; margin: 0; padding-inline-start: 24px; }
+.practice-tags li { padding: 6px; background: #fff; border-radius: 8px; }
+.practice-tags .practice-icon { display: inline-grid; margin-inline-end: 8px; }
+.practice-hint:not(:empty), #practice-status:not(:empty) { margin-top: 8px; font-weight: 700; }
+.practice-visual-belt {
+  background: repeating-linear-gradient(120deg, #d8e0e9 0 12px, #bdc8d4 12px 14px);
+  background-size: 56px 100%;
+  overflow: hidden;
+}
+.practice-belt-moving { animation: practice-belt .8s linear both; }
+.practice-belt-moving span { animation: practice-luggage .8s linear both; }
+@keyframes practice-belt {
+  to { background-position-x: 112px; }
+}
+@keyframes practice-luggage {
+  to { transform: translateX(75px); opacity: .25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-belt-moving, .practice-belt-moving span { animation: none; }
+}
+
 .airport-map, .duty-free-choice, .floor-info { margin-top: 16px; }
 .duty-free-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .floor-info {

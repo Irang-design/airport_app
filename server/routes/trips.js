@@ -1,9 +1,9 @@
 const { createHash, createHmac, randomBytes } = require('node:crypto');
 const express = require('express');
 const pool = require('../db');
-const { generateSteps, departureAirportName } = require('../services/steps');
+const { generateSteps, departureAirportName, journeyOverview } = require('../services/steps');
 const { dateInSeoul, getDepartureCongestion } = require('../services/airport');
-const { effectiveDeparture, currentStepNumber, readTripFlight, readCachedTripFlight } = require('../services/trip-view');
+const { effectiveDeparture, currentStepNumber, flightIdentity, readTripFlight, readCachedTripFlight } = require('../services/trip-view');
 const { stepHelp, hasHelper, helperPhone, japaneseStaffHelp, validRequestId } = require('../services/help');
 const { answerQuestion } = require('../services/guides');
 
@@ -91,7 +91,7 @@ router.param('travelerToken', async (req, res, next, token) => {
       booking_reference AS "bookingRef", departure_at AS "departureAt",
       to_char(departure_date, 'YYYY-MM-DD') AS "departureDate", departure_airport AS "departureAirport",
       arrival_city AS "arrivalCity", arrival_country AS "arrivalCountry",
-      phone_type AS "phoneType", checklist, current_step AS "currentStep",
+      phone_type AS "phoneType", checklist, current_step AS "currentStep", completed_steps AS "completedSteps",
       current_step_id AS "currentStepId", duty_free_purchase AS "dutyFreePurchase",
       helper_name AS "helperName", helper_contact AS "helperContact"
     FROM trips LEFT JOIN trip_helpers ON trip_helpers.trip_id = trips.id WHERE traveler_token_hash = $1
@@ -128,8 +128,8 @@ router.get('/:travelerToken', async (req, res) => {
     ? await getDepartureCongestion(flight.terminal, now)
     : { pending: departureAt ? untilDeparture > 0 : trip.departureDate >= dateInSeoul(now) };
   const steps = generateSteps({ ...trip, departureAt }, { ...flight, congestion });
-  const cards = steps.map(({ id, title, say, highlight, extraHighlight, purchase }) =>
-    ({ id, title, say, highlight, extraHighlight, ...(purchase && { purchase }) }));
+  const cards = steps.map(({ id, group, title, say, highlight, extraHighlight, purchase, mobileCheckinNotice }) =>
+    ({ id, group, title, say, highlight, extraHighlight, purchase, mobileCheckinNotice }));
   await pool.query(`
     UPDATE trips SET traveler_cards = $2 WHERE id = $1 AND traveler_cards IS DISTINCT FROM $2::jsonb
   `, [trip.id, JSON.stringify(cards)]);
@@ -144,10 +144,20 @@ router.get('/:travelerToken', async (req, res) => {
       ? `탑승 게이트가 ${flight.gate}번으로 바뀌었어요.`
       : '탑승 게이트가 바뀌었어요. 공항 전광판을 확인하세요.');
   }
+  const { operatingFlightNumber, airline } = flightIdentity(trip, flight);
+  const firstInitial = Array.from(trip.travelerName ?? '')[0];
   res.json({
     steps: steps.map((step) => ({ ...step, help: stepHelp(trip, flight, step) })),
     checklist: trip.checklist,
     airportName: departureAirportName(trip),
+    journey: journeyOverview(steps, departureAt),
+    completedSteps: trip.completedSteps,
+    practice: {
+      airline: airline || trip.airline || '',
+      flightNumber: operatingFlightNumber,
+      maskedTravelerName: firstInitial ? `${firstInitial}**` : '여행자',
+      codeshare: operatingFlightNumber !== trip.flightNumber,
+    },
     dutyFreePurchase: trip.dutyFreePurchase,
     currentStep: currentStepNumber(trip, steps),
     canNotifyHelper: hasHelper(trip),
@@ -280,10 +290,10 @@ router.post('/:travelerToken/progress', async (req, res) => {
         THEN array_append(completed_steps, $5) ELSE completed_steps END,
       duty_free_purchase = COALESCE($6::boolean, duty_free_purchase)
     WHERE id = $4
-    RETURNING duty_free_purchase AS "dutyFreePurchase"
+    RETURNING duty_free_purchase AS "dutyFreePurchase", completed_steps AS "completedSteps"
   `, [JSON.stringify(checklist), currentStep, savedId, trip.id, completedId, dutyFreePurchase ?? null]);
   return result.rowCount
-    ? res.json({ checklist, currentStep, dutyFreePurchase: result.rows[0].dutyFreePurchase })
+    ? res.json({ checklist, currentStep, ...result.rows[0] })
     : res.status(404).json({ error: '여행 정보를 찾을 수 없어요' });
 });
 

@@ -1,7 +1,7 @@
 const { createHash } = require('node:crypto');
 const express = require('express');
 const pool = require('../db');
-const { generateSteps, presentStep, departureAirportName, departureTerminalName } = require('../services/steps');
+const { generateSteps, presentStep, departureAirportName, departureTerminalName, journeyOverview } = require('../services/steps');
 const { currentStepNumber, effectiveDeparture, flightIdentity, readTripFlight, readCachedTripFlight } = require('../services/trip-view');
 const { replyOptions, validRequestId } = require('../services/help');
 
@@ -18,7 +18,7 @@ router.param('helperToken', async (req, res, next, token) => {
   const { rows: [trip] } = await pool.query(`
     SELECT trips.id, traveler_name AS "travelerName", flight_number AS "flightNumber", airline,
       departure_at AS "departureAt", to_char(departure_date, 'YYYY-MM-DD') AS "departureDate",
-      departure_airport AS "departureAirport",
+      departure_airport AS "departureAirport", checklist,
       arrival_country AS "arrivalCountry", phone_type AS "phoneType", current_step AS "currentStep",
       current_step_id AS "currentStepId", completed_steps AS "completedSteps", traveler_cards AS "travelerCards",
       duty_free_purchase AS "dutyFreePurchase"
@@ -46,6 +46,8 @@ router.get('/:helperToken', async (req, res) => {
   ]);
   const steps = trip.travelerCards ?? generateSteps(trip, flight);
   const currentStep = currentStepNumber(trip, steps);
+  const departureAt = effectiveDeparture(trip, flight);
+  const card = presentStep(steps[currentStep - 1], trip.dutyFreePurchase);
   const complete = new Set(trip.completedSteps);
   const { operatingFlightNumber } = flightIdentity(trip, flight);
   const changes = [flight.cancelled ? '결항' : flight.delayed && '지연', flight.gateChanged && '게이트 변경'].filter(Boolean);
@@ -53,12 +55,17 @@ router.get('/:helperToken', async (req, res) => {
   res.json({
     travelerName: trip.travelerName || '여행자',
     currentStep,
-    currentCard: presentStep(steps[currentStep - 1], trip.dutyFreePurchase) ?? null,
+    currentCard: card ? {
+      ...card,
+      mobileCheckinNotice: trip.checklist?.['mobile-checkin'] ? card.mobileCheckinNotice : undefined,
+    } : null,
+    journey: journeyOverview(steps, departureAt),
+    completedSteps: trip.completedSteps,
     replyOptions,
     flight: {
       flightNumber: trip.flightNumber,
       operatingFlightNumber,
-      departureAt: effectiveDeparture(trip, flight),
+      departureAt,
       departureDate: trip.departureDate,
       airportName: departureAirportName(trip),
       terminal: departureTerminalName(trip, flight) || null,
@@ -71,7 +78,7 @@ router.get('/:helperToken', async (req, res) => {
     steps: steps.map(({ id, title }, index) => ({
       id, title,
       status: currentStep === index + 1 ? 'current'
-        : complete.has(id) || index + 1 < currentStep ? 'complete' : 'upcoming',
+        : complete.has(id) ? 'complete' : 'upcoming',
     })),
     requests: requests.map(({ id, stepNumber, stepId, stepTitle, createdAt, replyCode, replyText, processed }) => ({
       id, stepNumber, stepTitle: stepTitle ?? steps.find((step) => step.id === stepId)?.title ?? '여행 안내',

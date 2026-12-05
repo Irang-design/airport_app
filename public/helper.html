@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항 · 도우미</title>
-    <link rel="stylesheet" href="/css/styles.css?v=9">
-    <script src="/js/helper.js?v=9" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=9b">
+    <script src="/js/journey.js?v=9b" defer></script>
+    <script src="/js/helper.js?v=9b" defer></script>
   </head>
   <body>
     <main class="setup helper">
@@ -17,6 +18,10 @@
       <p id="helper-status" role="status"></p>
       <div id="helper-dashboard" class="setup-section" hidden>
         <button class="previous" id="enable-helper-notifications" type="button" hidden>🔔 알림 켜기</button>
+        <section class="share-card" aria-labelledby="helper-journey-title">
+          <h2 id="helper-journey-title">오늘의 여정 한눈에 보기</h2>
+          <ol class="journey-list compact-journey" id="helper-journey-list"></ol>
+        </section>
         <section class="helper-requests" aria-labelledby="requests-title" hidden>
           <h2 id="requests-title" tabindex="-1">도움 요청</h2>
           <div id="helper-requests" aria-live="polite"></div>

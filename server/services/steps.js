@@ -1,4 +1,4 @@
-const { steps: templates, messages, phones, entry, dutyFreeFloors } = require('../data/steps.json');
+const { steps: templates, messages, phones, entry, dutyFreeFloors, journeyGroups } = require('../data/steps.json');
 const { maps, gimpo } = require('../data/airport-reference.json');
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', {
@@ -6,6 +6,23 @@ const timeFormat = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric', month: 'long', day: 'numeric',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
+const groupByStep = new Map(templates.map(({ id, group }) => [id, group]));
+const groupsById = new Map(journeyGroups.map((group) => [group.id, group]));
+
+function journeyTime(departureAt, minutesBefore) {
+  if (!departureAt || minutesBefore == null) return null;
+  const timestamp = new Date(departureAt).getTime();
+  return Number.isFinite(timestamp) ? timeFormat.format(timestamp - minutesBefore * 60_000) : null;
+}
+
+function journeyOverview(steps, departureAt) {
+  return journeyGroups.map(({ id, icon, title, minutesBefore, timeLabel }) => ({
+    id, icon, title, timeLabel,
+    time: journeyTime(departureAt, minutesBefore),
+    steps: steps.flatMap((step, index) => (step.group ?? groupByStep.get(step.id)) === id
+      ? [{ id: step.id, title: step.title, number: index + 1 }] : []),
+  }));
+}
 
 function incheonTerminalKey(terminal) {
   if (/^(?:1|T1|P01|(?:인천(?:국제)?공항\s*)?제?\s*1\s*여객터미널)$/i.test(terminal)) return 'T1';
@@ -67,13 +84,16 @@ function generateSteps(trip, airportInfo = {}) {
     operatingFlightNumber,
     codeshareNotice,
     codeshareCheckin: codeshareNotice ? messages.codeshareCheckin : '',
+    mobileCodeshare: !codeshareNotice ? '' : operatingAirline
+      ? `모바일 체크인은 실제로 운항하는 항공사(${operatingAirline}) 앱에서 해야 해요.`
+      : `모바일 체크인은 실제 운항편(${operatingFlightNumber})의 항공사 앱에서 해야 해요.`,
     checkinInstructions: bookingRef ? messages.checkinByReference : '',
     checkinHighlightLabel: bookingRef ? messages.checkinReferenceLabel : messages.checkinPassportLabel,
     checkinHighlightValue: bookingRef || messages.checkinByPassport,
     arrivalCity: trip.arrivalCity,
     departureDisplay: hasDeparture ? timeFormat.format(departure) : trip.departureDate ?? '',
-    airportArrivalTarget: hasDeparture ? timeFormat.format(departure - 3 * 60 * 60 * 1000)
-      : messages.airportArrivalTargetPending,
+    airportArrivalTarget: journeyTime(trip.departureAt, groupsById.get('airport').minutesBefore)
+      ?? messages.airportArrivalTargetPending,
     terminal: terminal || `인천공항 · ${reason}`,
     terminalAction: terminal ? messages.terminalKnown.replace('{terminal}', () => terminal) : messages.terminalUnknown,
     checkinCounter: String(airportInfo.checkinCounter ?? '').trim() || locationFallback,
@@ -99,12 +119,15 @@ function generateSteps(trip, airportInfo = {}) {
     .map((step) => isGimpo ? { ...step, ...step.gimpo } : step).map((step) => ({
     id: step.id,
     phase: step.phase,
+    group: step.group,
     title: fill(step.title),
     helpPhrase: fill(step.helpPhrase),
     say: fill(step.say),
     details: step.details.map(fill).filter(Boolean),
     highlight: renderHighlight(step.highlight),
     extraHighlight: renderHighlight(step.extraHighlight),
+    ...(step.practice && { practice: true }),
+    ...(step.mobileCheckin && { mobileCheckinNotice: messages.mobileCheckinNotice }),
     ...(!isGimpo && (step.pickupByTerminal
       ? { floor: step.pickupByTerminal[terminalKey].floor }
       : step.floor && { floor: step.floor })),
@@ -120,7 +143,11 @@ function generateSteps(trip, airportInfo = {}) {
     } }),
     ...(step.checklist && {
       checklist: step.checklist.filter(({ condition }) => conditions[condition ?? 'always'])
-        .map(({ id, label }) => ({ id, label: fill(label) })),
+        .map(({ id, label, action, details }) => ({
+          id, label: fill(label),
+          ...(action && { action }),
+          ...(details && { details: details.map(fill).filter(Boolean) }),
+        })),
     }),
   }));
 }
@@ -129,4 +156,4 @@ function presentStep(step, dutyFreePurchase) {
   return step?.purchase && dutyFreePurchase === true ? { ...step, ...step.purchase } : step;
 }
 
-module.exports = { generateSteps, presentStep, departureAirportName, departureTerminalName };
+module.exports = { generateSteps, presentStep, departureAirportName, departureTerminalName, journeyOverview };

@@ -8,6 +8,7 @@ const requestsSection = requestsContainer.closest('section');
 const stepsContainer = document.querySelector('#helper-steps');
 const trackFlight = document.querySelector('#track-flight');
 const currentCardContainer = document.querySelector('#helper-current-card');
+const helperJourneyList = document.querySelector('#helper-journey-list');
 const enableNotifications = document.querySelector('#enable-helper-notifications');
 const pageTitle = document.title;
 const clock = new Intl.DateTimeFormat('ko-KR', {
@@ -23,6 +24,7 @@ let replyOptions = [];
 let requestsKey;
 let stepsKey;
 let currentCardKey;
+let journeyKey;
 let refreshing = false;
 let poll;
 let nextFlightRefresh = 0;
@@ -62,7 +64,7 @@ function initializeNotifications() {
   if (notificationInitialized || !window.Notification) return;
   notificationInitialized = true;
   if (navigator.serviceWorker) {
-    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=9', { scope: '/helper.html' })
+    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=9b', { scope: '/helper.html' })
       .then(() => navigator.serviceWorker.ready).catch(() => null);
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'HELPER_CLIENT_ID') notificationClientId = event.data.clientId;
@@ -188,6 +190,12 @@ function renderCurrentCard(card) {
   title.textContent = card?.title ?? '여행 잘 다녀오세요!';
   currentCardContainer.append(title);
   if (!card) return;
+  if (card.mobileCheckinNotice) {
+    const notice = document.createElement('p');
+    notice.className = 'highlight';
+    notice.textContent = card.mobileCheckinNotice;
+    currentCardContainer.append(notice);
+  }
   const action = document.createElement('p');
   action.className = 'action';
   action.textContent = card.say;
@@ -236,6 +244,11 @@ function renderDashboard(data) {
   renderRequests(data.requests);
   void alertNewRequests(data.requests);
   renderCurrentCard(data.currentCard);
+  const journeyState = JSON.stringify([data.journey, data.currentStep, data.completedSteps]);
+  if (journeyState !== journeyKey) {
+    journeyKey = journeyState;
+    renderJourney(helperJourneyList, data.journey, data.currentStep, data.completedSteps);
+  }
   const key = JSON.stringify(data.steps);
   if (key !== stepsKey) {
     stepsKey = key;
@@ -271,7 +284,8 @@ async function refresh() {
     }
     if (!response.ok) throw new Error();
     const data = await response.json();
-    if (!Object.hasOwn(data, 'currentCard') || !Array.isArray(data.replyOptions) || data.replyOptions.length !== 3) {
+    if (!Object.hasOwn(data, 'currentCard') || !Array.isArray(data.replyOptions) || data.replyOptions.length !== 3
+      || !Array.isArray(data.journey) || !Array.isArray(data.completedSteps)) {
       helperStatus.textContent = '서버의 도우미 화면 정보가 최신 버전과 맞지 않아요.';
       return;
     }

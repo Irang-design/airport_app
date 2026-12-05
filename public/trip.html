@@ -6,9 +6,11 @@
     <meta name="theme-color" content="#ffffff">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항 · 여행 안내</title>
-    <link rel="stylesheet" href="/css/styles.css?v=9">
-    <script src="/js/help.js?v=9" defer></script>
-    <script src="/js/trip.js?v=9" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=9b">
+    <script src="/js/help.js?v=9b" defer></script>
+    <script src="/js/journey.js?v=9b" defer></script>
+    <script src="/js/practice.js?v=9b" defer></script>
+    <script src="/js/trip.js?v=9b" defer></script>
   </head>
   <body>
     <main class="trip">
@@ -29,11 +31,19 @@
           <span id="progress-text"></span>
         </div>
         <progress id="progress" aria-label="여행 단계 진행" hidden></progress>
+        <button class="previous journey-button" id="show-journey" type="button" hidden>🗺️ 전체 보기</button>
       </header>
 
-      <section class="step" aria-labelledby="step-title">
+      <p id="save-status" role="alert" tabindex="-1" hidden></p>
+      <section class="step" id="journey-overview" aria-labelledby="journey-title" hidden>
+        <h1 id="journey-title" tabindex="-1">오늘의 여정 한눈에 보기</h1>
+        <ol class="journey-list" id="journey-list"></ol>
+        <button class="next journey-button" id="start-journey" type="button">시작하기</button>
+      </section>
+
+      <section class="step" id="trip-card" aria-labelledby="step-title">
         <h1 id="step-title" tabindex="-1">여행 정보를 불러오는 중이에요.</h1>
-        <p id="save-status" role="alert" tabindex="-1" hidden></p>
+        <p class="highlight" id="mobile-checkin-notice" hidden></p>
         <p class="action" id="step-action" hidden></p>
         <div class="details" id="step-details" hidden></div>
         <div class="highlight" id="highlight" hidden>
@@ -58,6 +68,7 @@
           <legend class="visually-hidden">출발 전 준비 항목</legend>
           <div id="checklist-items"></div>
         </fieldset>
+        <button class="previous trip-ask" id="practice-launch" type="button" hidden>📱 미리 연습해보기</button>
         <button class="previous trip-ask" id="trip-ask" type="button" hidden>💬 AI에게 물어보기</button>
       </section>
     </main>
@@ -85,6 +96,19 @@
       <form method="dialog">
         <button class="previous">닫기</button>
       </form>
+    </dialog>
+    <dialog id="practice-dialog" class="practice-dialog" aria-labelledby="practice-title">
+      <p class="practice-disclaimer">연습용 화면이에요. 실제 기계는 항공사마다 조금 다를 수 있어요.</p>
+      <p class="practice-count" id="practice-count"></p>
+      <h2 id="practice-title" tabindex="-1"></h2>
+      <div class="practice-board" id="practice-board"></div>
+      <p id="practice-hint" class="practice-hint" role="status"></p>
+      <div id="practice-notes" class="practice-notes"></div>
+      <p id="practice-status" role="status"></p>
+      <div class="setup-buttons">
+        <button class="previous" id="practice-restart" type="button">처음부터 다시</button>
+        <form method="dialog"><button class="previous" type="submit">연습 그만하기</button></form>
+      </div>
     </dialog>
     <template id="ask-guide-template">
       <form class="ask-guide">

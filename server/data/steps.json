@@ -1,5 +1,13 @@
 {
+  "journeyGroups": [
+    { "id": "home", "icon": "🏠", "title": "집에서 준비" },
+    { "id": "airport", "icon": "🚌", "title": "공항 가기", "minutesBefore": 150, "timeLabel": "공항 도착 목표" },
+    { "id": "checkin", "icon": "🧳", "title": "체크인·짐 맡기", "minutesBefore": 60, "timeLabel": "체크인 마감 예상" },
+    { "id": "departure", "icon": "🛂", "title": "출국하기" },
+    { "id": "boarding", "icon": "✈️", "title": "탑승·일본 도착", "minutesBefore": 35, "timeLabel": "탑승 시작 예상" }
+  ],
   "messages": {
+    "mobileCheckinNotice": "모바일 체크인을 했다면 이 단계는 건너뛰고, 짐이 있으면 짐 맡기기만 하세요.",
     "codeshareCheckin": "공동운항편은 키오스크가 안 될 수 있어요. 안 되면 항공사 카운터로 가세요.",
     "helpTerminal": "{terminal}으로 가는 길을 찾고 있어요.",
     "helpTerminalUnknown": "인천공항에서 출발 터미널로 가는 길을 찾고 있어요.",
@@ -63,7 +71,7 @@
   },
   "steps": [
   {
-    "id": "preparation", "phase": "출발 전", "condition": "always",
+    "id": "preparation", "phase": "출발 전", "group": "home", "condition": "always",
     "helpPhrase": "출발 전에 무엇을 준비해야 하는지 알려주세요.",
     "title": "출발 전 준비 체크리스트",
     "say": "준비한 항목을 하나씩 체크해 주세요.",
@@ -75,11 +83,21 @@
       { "id": "entry", "label": "{entryTitle}" },
       { "id": "insurance", "label": "여행자 보험 가입" },
       { "id": "power-bank", "label": "보조배터리는 2개까지, 부치는 짐에 넣지 않기" },
+      { "id": "kiosk-practice", "label": "📱 셀프 체크인 미리 연습하기", "action": "practice" },
+      {
+        "id": "mobile-checkin", "label": "📲 (자신 있으면) 모바일 체크인 하기",
+        "details": [
+          "출발 24시간 전부터 항공사 앱이나 홈페이지에서 미리 체크인할 수 있어요. 항공사와 노선에 따라 시작 시간이 달라요.",
+          "모바일 탑승권을 받았다면 공항에서 키오스크를 안 거쳐도 되고, 부칠 짐이 있으면 짐 맡기는 곳만 가면 돼요.",
+          "{mobileCodeshare}",
+          "팁: 어렵게 느껴지면 안 해도 괜찮아요. 공항에서 키오스크 연습한 대로 하면 돼요."
+        ]
+      },
       { "id": "money", "label": "환전·트래블카드 준비" }
     ]
   },
   {
-    "id": "esim-install", "phase": "출발 전", "condition": "hasEsim",
+    "id": "esim-install", "phase": "출발 전", "group": "home", "condition": "hasEsim",
     "helpPhrase": "휴대폰에 여행용 eSIM을 설치하는 것을 도와주세요.",
     "title": "eSIM 설치",
     "say": "와이파이에 연결된 곳에서 구매한 eSIM을 휴대폰에 추가하세요.",
@@ -87,7 +105,7 @@
     "highlight": { "label": "사용하는 휴대폰", "value": "{phoneLabel}" }
   },
   {
-    "id": "entry-preparation", "phase": "출발 전", "condition": "always",
+    "id": "entry-preparation", "phase": "출발 전", "group": "home", "condition": "always",
     "helpPhrase": "도착 국가에 입국할 때 필요한 서류를 확인하고 싶어요.",
     "title": "{entryTitle}",
     "say": "{entryAction}",
@@ -95,7 +113,7 @@
     "highlight": { "label": "도착 항공편", "value": "{flightNumber} · {arrivalCity}" }
   },
   {
-    "id": "terminal", "phase": "공항에서", "condition": "always",
+    "id": "terminal", "phase": "공항에서", "group": "airport", "condition": "always",
     "gimpo": {
       "title": "공항 가기",
       "say": "김포공항은 국내선 청사와 국제선 청사가 따로 있어요. 꼭 국제선 청사로 가세요.",
@@ -110,8 +128,10 @@
     "extraHighlight": { "label": "공항 도착 목표 시각", "value": "{airportArrivalTarget}" }
   },
   {
-    "id": "checkin-counter", "phase": "공항에서", "condition": "always",
+    "id": "checkin-counter", "phase": "공항에서", "group": "checkin", "condition": "always",
+    "mobileCheckin": true,
     "gimpo": {
+      "practice": true,
       "title": "체크인",
       "say": "국제선 청사 2층에서 체크인하세요.",
       "details": [
@@ -129,7 +149,9 @@
     "extraHighlight": { "label": "실제 운항 항공편", "value": "{codeshareNotice}" }
   },
   {
-    "id": "checkin-bag-drop", "phase": "공항에서", "condition": "always",
+    "id": "checkin-bag-drop", "phase": "공항에서", "group": "checkin", "condition": "always",
+    "practice": true,
+    "mobileCheckin": true,
     "onlyAirport": "ICN",
     "floor": "3F",
     "helpPhrase": "키오스크 사용을 도와주세요.",
@@ -139,7 +161,7 @@
     "highlight": { "label": "{checkinHighlightLabel}", "value": "{checkinHighlightValue}" }
   },
   {
-    "id": "departure-exit", "phase": "공항에서", "condition": "always",
+    "id": "departure-exit", "phase": "공항에서", "group": "departure", "condition": "always",
     "onlyAirport": "ICN",
     "helpPhrase": "출국장 입구를 찾고 있어요.",
     "title": "출국장 선택",
@@ -148,7 +170,7 @@
     "highlight": { "label": "추천 출국장", "value": "{recommendedExit}", "note": "{exitNote}" }
   },
   {
-    "id": "security", "phase": "공항에서", "condition": "always",
+    "id": "security", "phase": "공항에서", "group": "departure", "condition": "always",
     "gimpo": {
       "say": "3층 출국장으로 가세요.",
       "details": ["김포공항 국제선 청사 3층에서 보안검색과 출국심사를 받아요."]
@@ -161,7 +183,7 @@
     "highlight": { "label": "손에 준비할 것", "value": "여권과 탑승권" }
   },
   {
-    "id": "duty-free", "phase": "공항에서", "condition": "always",
+    "id": "duty-free", "phase": "공항에서", "group": "departure", "condition": "always",
     "floor": "4F",
     "showDutyFreeFloors": true,
     "helpPhrase": "면세품 인도장을 찾고 있어요.",
@@ -191,7 +213,7 @@
     }
   },
   {
-    "id": "shuttle-train", "phase": "공항에서", "condition": "needsShuttle",
+    "id": "shuttle-train", "phase": "공항에서", "group": "departure", "condition": "needsShuttle",
     "onlyAirport": "ICN",
     "helpPhrase": "탑승동으로 가는 셔틀트레인을 찾고 있어요.",
     "title": "탑승동으로 이동",
@@ -200,7 +222,7 @@
     "highlight": { "label": "{operatingFlightNumber} 탑승 게이트", "value": "{gate}" }
   },
   {
-    "id": "boarding-gate", "phase": "공항에서", "condition": "always",
+    "id": "boarding-gate", "phase": "공항에서", "group": "boarding", "condition": "always",
     "floor": "3F",
     "showDutyFreeFloors": true,
     "helpPhrase": "{helpGatePhrase}",
@@ -210,7 +232,7 @@
     "highlight": { "label": "{operatingFlightNumber} 탑승 게이트", "value": "{gate}" }
   },
   {
-    "id": "arrival-entry", "phase": "도착해서", "condition": "always",
+    "id": "arrival-entry", "phase": "도착해서", "group": "boarding", "condition": "always",
     "helpPhrase": "입국심사 장소를 찾고 있어요.",
     "title": "도착 후 입국",
     "say": "입국 안내 표지판을 따라가세요.",
@@ -218,7 +240,7 @@
     "highlight": { "label": "도착 도시", "value": "{arrivalCity}" }
   },
   {
-    "id": "esim-enable", "phase": "도착해서", "condition": "hasEsim",
+    "id": "esim-enable", "phase": "도착해서", "group": "boarding", "condition": "hasEsim",
     "helpPhrase": "휴대폰 인터넷 연결을 도와주세요.",
     "title": "eSIM 켜기",
     "say": "여행용 eSIM을 켜고 데이터 연결을 확인하세요.",
