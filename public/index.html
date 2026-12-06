@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항</title>
-    <link rel="stylesheet" href="/css/styles.css?v=9e">
-    <script src="/js/setup.js?v=9e" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=9f">
+    <script src="/js/setup.js?v=9f" defer></script>
   </head>
   <body>
     <main class="setup">
@@ -92,7 +92,11 @@
           <p>없으면 비워두셔도 돼요</p>
           <div class="setup-fields">
             <div><label for="helperName">이름 (선택)</label><input id="helperName" name="helperName" maxlength="200"></div>
-            <div><label for="helperContact">연락처 (선택)</label><input id="helperContact" name="helperContact" maxlength="200"></div>
+            <div>
+              <label for="helperContact">휴대폰 번호 (선택)</label>
+              <input id="helperContact" name="helperContact" type="tel" inputmode="tel" autocomplete="tel" maxlength="200" aria-describedby="helper-phone-error">
+              <p id="helper-phone-error" class="phone-error" role="alert" hidden>휴대폰 번호를 확인해 주세요 (예: 010-1234-5678)</p>
+            </div>
           </div>
         </fieldset>
 

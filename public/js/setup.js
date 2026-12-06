@@ -302,6 +302,30 @@ bookingForm.addEventListener('submit', async (event) => {
   }
 });
 
+const helperContact = document.getElementById('helperContact');
+const helperPhoneError = document.getElementById('helper-phone-error');
+
+function validateHelperPhone() {
+  const number = helperContact.value.replace(/[ -]/g, '');
+  const valid = !helperContact.value.trim() || /^(?:010[0-9]{7,8}|\+[0-9]{8,15})$/.test(number);
+  helperPhoneError.hidden = valid;
+  if (valid) helperContact.removeAttribute('aria-invalid');
+  else helperContact.setAttribute('aria-invalid', 'true');
+  return valid;
+}
+
+helperContact.addEventListener('input', () => {
+  const value = helperContact.value.replace(/[^0-9+ -]/g, '');
+  const number = value.replace(/[ -]/g, '');
+  helperContact.value = /^010[0-9]{0,8}$/.test(number)
+    ? [number.slice(0, 3), number.slice(3, number.length > 10 ? 7 : 6),
+      number.slice(number.length > 10 ? 7 : 6)].filter(Boolean).join('-')
+    : value;
+  helperPhoneError.hidden = true;
+  helperContact.removeAttribute('aria-invalid');
+});
+helperContact.addEventListener('blur', validateHelperPhone);
+
 function makeLink(path, token) {
   const url = new URL(path, window.location.origin);
   url.searchParams.set('k', token);
@@ -311,6 +335,10 @@ function makeLink(path, token) {
 tripForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (createButton.disabled) return;
+  if (!validateHelperPhone()) {
+    helperContact.focus();
+    return;
+  }
   for (const field of reviewFields) {
     field.value = field.value.trim();
     showFieldHint(field);

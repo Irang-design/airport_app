@@ -256,6 +256,7 @@ dialog button { width: 100%; margin-top: 20px; }
 .setup textarea { resize: vertical; }
 .setup input::placeholder { color: #526483; }
 .setup-fields label { display: block; margin-bottom: 4px; }
+.phone-error { color: #a01919; }
 .photo-previews { display: flex; flex-wrap: wrap; gap: 12px; }
 .photo-previews img {
   width: min(100px, 28%);

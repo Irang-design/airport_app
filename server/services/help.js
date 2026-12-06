@@ -32,7 +32,7 @@ function hasHelper(trip) {
 }
 
 function helperPhone(contact) {
-  const number = contact?.replace(/[\s().-]+/g, '') ?? '';
+  const number = contact?.replace(/[^0-9+]/g, '') ?? '';
   return /^\+?\d{7,15}$/.test(number) ? number : null;
 }
 

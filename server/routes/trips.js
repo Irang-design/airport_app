@@ -10,6 +10,7 @@ const japanGuide = require('../data/visit-japan.json');
 
 const router = express.Router();
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
+const helperPhoneError = '휴대폰 번호를 확인해 주세요 (예: 010-1234-5678)';
 
 function parseTrip(body) {
   const {
@@ -51,7 +52,7 @@ function parseTrip(body) {
     arrivalCountry: arrivalCountry.trim().toUpperCase(),
     phoneType,
     helperName: helperName?.trim() || null,
-    helperContact: helperContact?.trim() || null,
+    helperContact: helperContact?.trim().replace(/[ -]/g, '') || null,
   };
 }
 
@@ -62,6 +63,12 @@ router.use((_req, res, next) => {
 });
 
 router.post('/', async (req, res) => {
+  const contact = req.body?.helperContact;
+  if (contact != null && (typeof contact !== 'string' || contact.length > 200
+    || (contact.trim() && (!/^[0-9+ -]+$/.test(contact)
+      || !/^(?:010[0-9]{7,8}|\+[0-9]{8,15})$/.test(contact.replace(/[ -]/g, '')))))) {
+    return res.status(400).json({ error: helperPhoneError });
+  }
   const trip = parseTrip(req.body);
   if (!trip) return res.status(400).json({ error: '여행 정보를 다시 확인해 주세요.' });
   if (!pool) return res.status(503).json({ error: '여행 정보를 저장할 수 없어요.' });
