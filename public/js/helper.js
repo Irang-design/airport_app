@@ -57,7 +57,7 @@ function initializeNotifications() {
   if (notificationInitialized || !window.Notification) return;
   notificationInitialized = true;
   if (navigator.serviceWorker) {
-    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=10g', { scope: '/helper.html' })
+    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=10i', { scope: '/helper.html' })
       .then(() => navigator.serviceWorker.ready).catch(() => null);
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'HELPER_CLIENT_ID') notificationClientId = event.data.clientId;
@@ -228,6 +228,7 @@ function renderCurrentCard(card, japanGuideStatus) {
 }
 
 function renderDashboard(data) {
+  document.getElementById('helper-demo-badge').hidden = data.isDemo !== true;
   const step = data.steps[data.currentStep - 1];
   setText('helper-heading', step
     ? `${data.travelerName}님은 지금 ${data.currentStep}단계(${step.title}) 진행 중`

@@ -1,17 +1,24 @@
-const sampleEmail = [
-  '[샘플] 아시아나항공 예약 확인',
-  '여행자 이름: 김영희',
-  '예약번호 (PNR): ABC123',
-  '가는 편: 아시아나항공 OZ132',
-  '출발: 2026-12-06 06:10, 인천국제공항 (ICN)',
-  '도착: 일본 후쿠오카 (FUK)',
-].join('\n');
+let sampleBooking;
+let sampleEmail = '';
+let isDemo = false;
+
+function tomorrowInKorea(now = new Date()) {
+  const koreaDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  });
+  const { year, month, day } = Object.fromEntries(koreaDate.formatToParts(now).map(({ type, value }) => [type, value]));
+  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) + 1)).toISOString().slice(0, 10);
+}
 
 const bookingForm = document.querySelector('#booking-form');
 const welcome = document.querySelector('#welcome');
 const backToWelcome = document.querySelector('#back-to-welcome');
 const email = document.querySelector('#booking-email');
 const sampleButton = document.querySelector('#insert-sample');
+const sampleOption = document.querySelector('#sample-option');
+const sampleLoaded = document.querySelector('#sample-loaded');
+const clearSampleButton = document.querySelector('#clear-sample');
+let photoModeBeforeSample = true;
 const parseButton = document.querySelector('#parse-booking');
 const bookingStatus = document.querySelector('#booking-status');
 const tripForm = document.querySelector('#trip-form');
@@ -179,9 +186,41 @@ retryTimeButton.addEventListener('click', async () => {
 });
 
 sampleButton.addEventListener('click', () => {
+  photoModeBeforeSample = !photoPanel.hidden;
+  selectBookingMode(false);
+  const date = tomorrowInKorea();
+  sampleBooking = {
+    travelerName: '김영희', bookingRef: 'ABC123', airline: '아시아나항공', flightNumber: 'OZ132',
+    departureDate: date, departureTime: '06:10', departureAirport: 'ICN',
+    arrivalDate: date, arrivalCountry: 'JP', arrivalCity: '후쿠오카', arrivalAirport: 'FUK',
+  };
+  sampleEmail = [
+    '[예시] 아시아나항공 예약 확인',
+    `여행자 이름: ${sampleBooking.travelerName}`,
+    `예약번호 (PNR): ${sampleBooking.bookingRef}`,
+    `가는 편: ${sampleBooking.airline} ${sampleBooking.flightNumber}`,
+    `출발: ${date} ${sampleBooking.departureTime}, 인천국제공항 (ICN)`,
+    `도착: ${date} 07:40, 일본 후쿠오카 (FUK)`,
+  ].join('\n');
   email.value = sampleEmail;
+  sampleOption.hidden = true;
+  sampleLoaded.hidden = false;
   bookingStatus.textContent = '';
   email.focus();
+});
+
+function resetSample() {
+  sampleBooking = undefined;
+  sampleEmail = '';
+  sampleOption.hidden = false;
+  sampleLoaded.hidden = true;
+}
+
+clearSampleButton.addEventListener('click', () => {
+  email.value = '';
+  resetSample();
+  selectBookingMode(photoModeBeforeSample);
+  (photoModeBeforeSample ? photoMode : email).focus();
 });
 
 function clearPhotos() {
@@ -230,6 +269,7 @@ for (const [selector, family] of [['#prepare-self', false], ['#prepare-family', 
 backToWelcome.addEventListener('click', () => {
   clearPhotos();
   email.value = '';
+  resetSample();
   showScreen(bookingForm, welcome, 'welcome-title');
 });
 
@@ -268,6 +308,7 @@ bookingForm.addEventListener('submit', async (event) => {
   if (parseButton.disabled) return;
   const usePhotos = !photoPanel.hidden;
   const text = email.value.trim();
+  const usingSample = !usePhotos && Boolean(sampleBooking) && text === sampleEmail;
   if (usePhotos && !previewUrls.length) return;
   if (!usePhotos && !text) {
     bookingStatus.textContent = '예약 확인 메일 내용을 붙여넣어 주세요.';
@@ -277,15 +318,18 @@ bookingForm.addEventListener('submit', async (event) => {
   parseButton.disabled = true;
   backToWelcome.disabled = true;
   sampleButton.disabled = true;
+  clearSampleButton.disabled = true;
   photoMode.disabled = textMode.disabled = reselect.disabled = imageInput.disabled = parsePhotos.disabled = true;
   email.readOnly = true;
   bookingStatus.textContent = usePhotos ? '사진을 읽고 있어요…' : '정리하고 있어요…';
   try {
-    const booking = usePhotos
+    const booking = usingSample ? sampleBooking : usePhotos
       ? await postJson('/api/booking/parse-photos', {
         images: await preparePhotos(previewUrls).catch(() => { throw new Error(noPhotoBooking); }),
       })
       : await postJson('/api/booking/parse', { text });
+    isDemo = usingSample;
+    document.getElementById('review-demo-badge').hidden = !isDemo;
     fieldSources = booking.fieldSources ?? {};
     timeLookupFailed = booking.departureTimeLookupFailed === true;
     for (const field of reviewFields) {
@@ -311,6 +355,7 @@ bookingForm.addEventListener('submit', async (event) => {
     parseButton.disabled = false;
     backToWelcome.disabled = false;
     sampleButton.disabled = false;
+    clearSampleButton.disabled = false;
     photoMode.disabled = textMode.disabled = reselect.disabled = imageInput.disabled = false;
     parsePhotos.disabled = !previewUrls.length;
     email.readOnly = false;
@@ -394,7 +439,8 @@ tripForm.addEventListener('submit', async (event) => {
   createButton.disabled = true;
   tripStatus.textContent = '안내 링크를 만들고 있어요…';
   try {
-    const { travelerToken, helperToken } = await postJson('/api/trips', data);
+    const { travelerToken, helperToken } = await postJson('/api/trips', { ...data, isDemo });
+    document.getElementById('share-demo-badge').hidden = !isDemo;
     const travelerLink = makeLink('/trip.html', travelerToken);
     document.getElementById('traveler-link').value = travelerLink;
     document.getElementById('open-trip').href = travelerLink;

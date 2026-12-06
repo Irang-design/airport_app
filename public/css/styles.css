@@ -267,6 +267,19 @@ html[data-keyboard] #journey-title:focus-visible { outline: 3px solid var(--blue
 #prepare-role { scroll-margin-block-start: 16px; }
 #back-to-welcome { justify-self: start; }
 .share-message { overflow-wrap: anywhere; }
+.sample-option { padding-block-start: 12px; border-top: 1px solid var(--line); }
+.sample-loaded .highlight-note { margin-top: 0; }
+.sample-loaded .text-button { min-height: 44px; padding-inline: 0; font-size: 18px; }
+.demo-badge {
+  display: inline-block;
+  justify-self: start;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 18px;
+}
 .share-disclosure {
   padding: 8px 12px;
   border: 1px solid var(--line);

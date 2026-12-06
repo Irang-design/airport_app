@@ -22,7 +22,7 @@ router.param('helperToken', async (req, res, next, token) => {
       departure_airport AS "departureAirport", checklist,
       arrival_country AS "arrivalCountry", phone_type AS "phoneType", current_step AS "currentStep",
       current_step_id AS "currentStepId", completed_steps AS "completedSteps", traveler_cards AS "travelerCards",
-      duty_free_purchase AS "dutyFreePurchase", japan_guide_step AS "japanGuideStep"
+      duty_free_purchase AS "dutyFreePurchase", japan_guide_step AS "japanGuideStep", is_demo AS "isDemo"
     FROM trip_helpers JOIN trips ON trips.id = trip_helpers.trip_id
     WHERE trip_helpers.token_hash = $1 OR trip_helpers.sms_token_hash = $1
   `, [createHash('sha256').update(token).digest('hex')]);
@@ -56,6 +56,7 @@ router.get('/:helperToken', async (req, res) => {
   const reportedStatus = /^(?:normal|on[ -]?time|정시)$/i.test(flight.status ?? '') ? '정상' : flight.status;
   res.json({
     travelerName: trip.travelerName || '여행자',
+    isDemo: trip.isDemo,
     currentStep,
     japanGuideStatus: guideStep == null ? null : guideStep === 0 ? '일본 입국 QR 준비물 확인'
       : `${guideStep}/${japanGuide.steps.length} ${japanGuide.steps[guideStep - 1].title}`,

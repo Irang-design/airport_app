@@ -44,6 +44,7 @@ function parseTrip(body) {
 
   return {
     travelerName: travelerName.trim(),
+    isDemo: body.isDemo === true,
     airline: airline?.trim() || null,
     flightNumber: flightNumber.replace(/\s/g, '').toUpperCase(),
     bookingRef: bookingRef?.trim().toUpperCase() || null,
@@ -84,9 +85,9 @@ router.post('/', parseTripJson, async (req, res) => {
       INSERT INTO trips (
         traveler_name, flight_number, booking_reference, departure_at,
         arrival_city, arrival_country, phone_type, traveler_token_hash, airline, departure_date, departure_airport,
-        arrival_date, arrival_airport
+        arrival_date, arrival_airport, is_demo
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $12, $13, $14, $15, $16)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $12, $13, $14, $15, $16, $17)
       RETURNING id
     )
     INSERT INTO trip_helpers (trip_id, token_hash, helper_name, helper_contact)
@@ -95,7 +96,7 @@ router.post('/', parseTripJson, async (req, res) => {
     trip.travelerName, trip.flightNumber, trip.bookingRef, trip.departureAt,
     trip.arrivalCity, trip.arrivalCountry, trip.phoneType, hashToken(travelerToken),
     hashToken(helperToken), trip.helperName, trip.helperContact, trip.airline, trip.departureDate, trip.departureAirport,
-    trip.arrivalDate, trip.arrivalAirport,
+    trip.arrivalDate, trip.arrivalAirport, trip.isDemo,
   ]);
   return res.status(201).json({ travelerToken, helperToken });
 });
@@ -110,7 +111,7 @@ router.param('travelerToken', async (req, res, next, token) => {
       to_char(departure_date, 'YYYY-MM-DD') AS "departureDate", departure_airport AS "departureAirport",
       arrival_city AS "arrivalCity", arrival_country AS "arrivalCountry",
       to_char(arrival_date, 'YYYY-MM-DD') AS "arrivalDate", arrival_airport AS "arrivalAirport",
-      japan_lodging AS "japanLodging",
+      japan_lodging AS "japanLodging", is_demo AS "isDemo",
       phone_type AS "phoneType", checklist, current_step AS "currentStep", completed_steps AS "completedSteps",
       current_step_id AS "currentStepId", duty_free_purchase AS "dutyFreePurchase",
       helper_name AS "helperName", helper_contact AS "helperContact"
@@ -229,6 +230,7 @@ router.get('/:travelerToken', async (req, res) => {
     dutyFreePurchase: trip.dutyFreePurchase,
     currentStep: currentStepNumber(trip, steps),
     canNotifyHelper: hasHelper(trip),
+    isDemo: trip.isDemo,
     flightAlerts,
   });
 });

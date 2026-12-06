@@ -406,6 +406,7 @@ async function loadTrip() {
       journey, completedSteps, practice: practiceInfo,
     } = trip);
     japanGuideInfo = trip.japanGuide;
+    document.getElementById('trip-demo-badge').hidden = trip.isDemo !== true;
     resendHelper.hidden = !canNotifyHelper;
     const journeyDate = document.querySelector('#journey-date');
     journeyDate.textContent = trip.journeyDate ?? '';

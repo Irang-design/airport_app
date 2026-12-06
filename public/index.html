@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css?v=10g">
-    <link rel="stylesheet" href="/css/styles.css?v=10g">
-    <script src="/js/booking-photos.js?v=10g" defer></script>
-    <script src="/js/share-links.js?v=10g" defer></script>
-    <script src="/js/setup.js?v=10g" defer></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css?v=10i">
+    <link rel="stylesheet" href="/css/styles.css?v=10i">
+    <script src="/js/booking-photos.js?v=10i" defer></script>
+    <script src="/js/share-links.js?v=10i" defer></script>
+    <script src="/js/setup.js?v=10i" defer></script>
   </head>
   <body>
     <main class="setup">
@@ -59,18 +59,26 @@
           <p id="photo-review-note" class="highlight-note" hidden>읽어온 정보는 다음 화면에서 확인하고 고칠 수 있어요</p>
         </div>
         <div id="booking-text" class="setup-section" hidden>
-        <label for="booking-email">예약 확인 메일 내용을 붙여넣어 주세요</label>
-        <textarea id="booking-email" rows="7" maxlength="12000" required disabled></textarea>
-        <div class="setup-buttons">
-          <button type="button" id="insert-sample" class="previous">샘플 메일 넣기</button>
-          <button type="submit" id="parse-booking" class="next" aria-describedby="text-review-note">예약 정보 읽어오기</button>
+          <label for="booking-email">예약 확인 메일 내용을 붙여넣어 주세요</label>
+          <div id="sample-loaded" class="sample-loaded" hidden>
+            <p class="highlight-note neutral-hint" role="status">예시 예약이 들어갔어요. [예약 정보 읽어오기]를 눌러 보세요.</p>
+            <button type="button" id="clear-sample" class="text-button">예시 지우기</button>
+          </div>
+          <textarea id="booking-email" rows="7" maxlength="12000" required disabled></textarea>
+          <div class="setup-buttons">
+            <button type="submit" id="parse-booking" class="next" aria-describedby="text-review-note">예약 정보 읽어오기</button>
+          </div>
+          <p id="text-review-note" class="highlight-note">읽어온 정보는 다음 화면에서 확인하고 고칠 수 있어요</p>
         </div>
-        <p id="text-review-note" class="highlight-note">읽어온 정보는 다음 화면에서 확인하고 고칠 수 있어요</p>
+        <div class="sample-option" id="sample-option">
+          <button type="button" id="insert-sample" class="previous" aria-describedby="sample-note">예시로 체험해 보기</button>
+          <p id="sample-note" class="highlight-note neutral-hint">실제 예약이 없어도 내일 출발하는 항공편으로 미리 체험할 수 있어요.</p>
         </div>
         <p id="booking-status" role="status"></p>
       </form>
 
       <form id="trip-form" class="setup-section" autocomplete="off" hidden>
+        <p id="review-demo-badge" class="demo-badge" hidden>예시 여행</p>
         <h2 id="review-title" tabindex="-1">예약 정보를 확인해 주세요</h2>
         <div class="setup-fields" id="booking-fields">
           <div><label for="travelerName">여행자 이름</label><input id="travelerName" name="travelerName" required maxlength="120"></div>
@@ -136,6 +144,7 @@
       </form>
 
       <section id="share-screen" class="setup-section" aria-labelledby="share-title" hidden>
+        <p id="share-demo-badge" class="demo-badge" hidden>예시 여행</p>
         <h1 id="share-title" tabindex="-1">✅ 안내 링크가 만들어졌어요</h1>
         <div class="share-card">
           <div id="traveler-link-fields" class="setup-section">
