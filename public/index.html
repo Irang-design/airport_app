@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css?v=10b">
-    <link rel="stylesheet" href="/css/styles.css?v=10b">
-    <script src="/js/booking-photos.js?v=10b" defer></script>
-    <script src="/js/setup.js?v=10b" defer></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css?v=10c">
+    <link rel="stylesheet" href="/css/styles.css?v=10c">
+    <script src="/js/booking-photos.js?v=10c" defer></script>
+    <script src="/js/setup.js?v=10c" defer></script>
   </head>
   <body>
     <main class="setup">
@@ -137,13 +137,19 @@
       <section id="share-screen" class="setup-section" aria-labelledby="share-title" hidden>
         <h1 id="share-title" tabindex="-1">안내 링크가 준비됐어요</h1>
         <div class="share-card">
-          <label for="traveler-link">여행자 링크</label>
-          <input id="traveler-link" type="url" readonly>
+          <div id="traveler-link-fields" class="setup-section">
+            <label for="traveler-link">여행자 링크</label>
+            <input id="traveler-link" type="url" readonly>
+          </div>
           <div id="family-share" class="setup-section" hidden>
-            <p id="family-share-message" class="share-message"></p>
+            <h2>① 가족에게 보내기</h2>
             <button type="button" id="family-share-button" class="next">💬 카톡/문자로 보내기</button>
-            <a class="setup-open" id="family-sms" hidden>💬 문자로 보내기</a>
+            <a class="setup-open primary-link" id="family-sms" hidden>💬 문자로 보내기</a>
             <button type="button" class="previous" data-copy="traveler-link">링크 복사</button>
+            <details class="share-disclosure" id="family-preview">
+              <summary>보낼 내용 미리보기</summary>
+              <p id="family-share-message" class="share-message"></p>
+            </details>
           </div>
           <div class="setup-buttons" id="self-share">
             <button type="button" class="next" data-copy="traveler-link">링크 복사</button>
@@ -152,11 +158,29 @@
           <a id="open-trip" class="setup-open">지금 열어보기</a>
         </div>
         <div class="share-card" id="helper-card" hidden>
-          <label for="helper-link" id="helper-link-label">도우미 링크</label>
-          <input id="helper-link" type="url" readonly>
-          <div class="setup-buttons">
+          <div id="family-helper" class="setup-section" hidden>
+            <h2>② 내 화면 저장하기</h2>
+            <p>가족이 [도와줘]를 누르면 이 화면에서 바로 확인하고 답할 수 있어요.</p>
+            <a class="setup-open primary-link" id="open-helper">내 화면 열기</a>
+            <button type="button" class="previous" id="send-helper-to-self">나에게 보내기</button>
+            <p id="family-helper-status" class="highlight-note" role="status"></p>
+            <details class="share-disclosure">
+              <summary>홈 화면에 추가하면 앱처럼 쓸 수 있어요</summary>
+              <p>아이폰 Safari · 공유 버튼 → 홈 화면에 추가</p>
+              <p>갤럭시 Chrome·삼성 인터넷 · 메뉴(⋮) → 홈 화면에 추가</p>
+            </details>
+            <p class="highlight-note">가족이 [도와줘] → [문자로 알리기]를 누르면 이 화면 링크가 문자로 함께 와요.</p>
+            <details class="share-disclosure" id="family-helper-link">
+              <summary>링크 보기</summary>
+            </details>
+          </div>
+          <div id="helper-link-fields" class="setup-section">
+            <label for="helper-link">도우미 링크</label>
+            <input id="helper-link" type="url" readonly>
+          </div>
+          <div class="setup-buttons" id="self-helper-actions">
             <button type="button" class="previous" data-copy="helper-link">링크 복사</button>
-            <button type="button" class="previous" id="share-helper-link" data-share="helper-link">공유하기</button>
+            <button type="button" class="previous" data-share="helper-link">공유하기</button>
           </div>
         </div>
         <p id="share-status" role="status"></p>

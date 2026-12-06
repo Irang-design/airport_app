@@ -324,6 +324,9 @@ const helperGroup = document.getElementById('setup-helper-group');
 const familyShareButton = document.getElementById('family-share-button');
 const familySms = document.getElementById('family-sms');
 const familyMessage = document.getElementById('family-share-message');
+const familyHelperStatus = document.getElementById('family-helper-status');
+const helperLinkField = document.getElementById('helper-link');
+let helperShareMessage = '';
 
 function configureHelperFields() {
   helperName.required = helperContact.required = preparingForFamily;
@@ -393,16 +396,22 @@ tripForm.addEventListener('submit', async (event) => {
     document.getElementById('traveler-link').value = travelerLink;
     document.getElementById('open-trip').href = travelerLink;
     if (data.helperName || data.helperContact) {
-      document.getElementById('helper-link').value = makeLink('/helper.html', helperToken);
+      helperLinkField.value = makeLink('/helper.html', helperToken);
       document.getElementById('helper-card').hidden = false;
     }
     if (preparingForFamily) {
-      document.getElementById('share-title').textContent = '여행자 링크를 가족에게 보내세요';
+      document.getElementById('share-title').textContent = '✅ 안내 링크가 만들어졌어요';
       document.getElementById('family-share').hidden = false;
       document.getElementById('self-share').hidden = true;
       document.getElementById('open-trip').hidden = true;
-      document.getElementById('helper-link-label').textContent = '내가 볼 화면';
-      document.getElementById('share-helper-link').hidden = true;
+      document.getElementById('family-helper').hidden = false;
+      document.getElementById('self-helper-actions').hidden = true;
+      document.getElementById('open-helper').href = helperLinkField.value;
+      helperShareMessage = `차근차근 공항 - ${data.travelerName}님 도우미 화면: ${helperLinkField.value}`;
+      document.getElementById('family-helper-link').append(document.getElementById('helper-link-fields'));
+      const travelerFields = document.getElementById('traveler-link-fields');
+      travelerFields.hidden = true;
+      document.getElementById('family-preview').append(travelerFields);
       familyMessage.textContent = `${data.travelerName}님, 공항 안내 링크예요. 여행 날 이 링크를 열고 한 단계씩 따라가세요: ${travelerLink}`;
       const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
         || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -430,24 +439,39 @@ familyShareButton.addEventListener('click', async () => {
   }
 });
 
-async function copyLink(field) {
+async function copyLink(field, status = shareStatus, copied = '링크를 복사했어요.') {
   try {
     await navigator.clipboard.writeText(field.value);
-    shareStatus.textContent = '링크를 복사했어요.';
+    status.textContent = copied;
   } catch {
+    const disclosure = field.closest('details');
+    if (disclosure) disclosure.open = true;
+    field.closest('.setup-section').hidden = false;
     field.focus();
     field.select();
     try {
       if (document.execCommand?.('copy')) {
-        shareStatus.textContent = '링크를 복사했어요.';
+        status.textContent = copied;
         return;
       }
     } catch {
       // Keep the link selected for the browser's copy menu.
     }
-    shareStatus.textContent = '링크를 선택했어요. 복사 메뉴를 눌러 주세요.';
+    status.textContent = '링크를 선택했어요. 복사 메뉴를 눌러 주세요.';
   }
 }
+
+document.getElementById('send-helper-to-self').addEventListener('click', async () => {
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ text: helperShareMessage });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  await copyLink(helperLinkField, familyHelperStatus, "링크를 복사했어요. 카톡 '나와의 채팅'에 붙여넣어 두세요");
+});
 
 shareScreen.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-copy], button[data-share]');

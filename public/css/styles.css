@@ -267,6 +267,15 @@ html[data-keyboard] #journey-title:focus-visible { outline: 3px solid var(--blue
 #prepare-role { scroll-margin-block-start: 16px; }
 #back-to-welcome { justify-self: start; }
 .share-message { overflow-wrap: anywhere; }
+.share-disclosure {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 18px;
+}
+.share-disclosure summary { cursor: pointer; }
+.share-disclosure[open] > :not(summary) { margin-top: 8px; }
 .missing-hint.neutral-hint { color: var(--muted); }
 .highlight-note.neutral-hint { color: var(--muted); font-size: 18px; }
 .journey-date { margin: 0 0 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
