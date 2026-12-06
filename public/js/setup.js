@@ -25,10 +25,19 @@ const dateField = document.getElementById('departureDate');
 const timeField = document.getElementById('departureTime');
 const retryTimeButton = document.getElementById('retry-departure-time');
 const timeStatus = document.getElementById('departure-time-status');
-const arrivalAirport = document.getElementById('arrival-airport');
+const airportSource = document.getElementById('departure-airport-source');
+const photoMode = document.getElementById('choose-photo');
+const textMode = document.getElementById('choose-text');
+const photoPanel = document.getElementById('booking-photos');
+const textPanel = document.getElementById('booking-text');
+const imageInput = document.getElementById('booking-images');
+const preview = document.getElementById('photo-previews');
+const reselect = document.getElementById('reselect-photos');
+const parsePhotos = document.getElementById('parse-photos');
+const noPhotoBooking = '사진에서 예약 정보를 찾지 못했어요. 더 밝게 다시 찍거나, 글자 붙여넣기를 이용해 주세요.';
+let previewUrls = [];
 let fieldSources = {};
 let timeLookupFailed = false;
-let arrivalDetails = {};
 
 async function postJson(url, data) {
   const response = await fetch(url, {
@@ -61,7 +70,7 @@ function showFieldHint(field) {
   };
   const missingMessage = missingMessages[field.name] ?? 'AI가 찾지 못했어요. 직접 입력해 주세요';
   hint.textContent = missing ? missingMessage : confirmDate ? '확인해 주세요'
-      : source === 'airport' ? '공항 운항 정보로 채웠어요' : '';
+      : source === 'airport' ? '공항 운항 정보로 채웠어요' : source === 'photo' ? '사진에서 읽음' : '';
   hint.hidden = !hint.textContent;
   field.classList.toggle('missing-value', missing || confirmDate);
   if (!hint.hidden) field.setAttribute('aria-describedby', hint.id);
@@ -108,6 +117,7 @@ function selectedDepartureAirport() {
 
 for (const choice of airportChoices) {
   choice.addEventListener('change', () => {
+    airportSource.hidden = true;
     timeStatus.textContent = '';
     if (fieldSources.departureTime === 'airport') {
       timeField.value = '';
@@ -164,22 +174,105 @@ sampleButton.addEventListener('click', () => {
   email.focus();
 });
 
+function clearPhotos() {
+  for (const url of previewUrls) URL.revokeObjectURL(url);
+  previewUrls = [];
+  preview.replaceChildren();
+  imageInput.value = '';
+  parsePhotos.disabled = true;
+}
+
+photoMode.addEventListener('click', () => {
+  photoPanel.hidden = false;
+  textPanel.hidden = true;
+  email.disabled = true;
+  bookingStatus.textContent = '';
+  imageInput.click();
+});
+textMode.addEventListener('click', () => {
+  clearPhotos();
+  photoPanel.hidden = true;
+  textPanel.hidden = false;
+  email.disabled = false;
+  bookingStatus.textContent = '';
+  email.focus();
+});
+reselect.addEventListener('click', () => imageInput.click());
+imageInput.addEventListener('change', () => {
+  const files = Array.from(imageInput.files);
+  for (const url of previewUrls) URL.revokeObjectURL(url);
+  previewUrls = [];
+  preview.replaceChildren();
+  bookingStatus.textContent = '';
+  if (files.length > 3) {
+    clearPhotos();
+    bookingStatus.textContent = '사진을 최대 3장까지 골라 주세요.';
+    return;
+  }
+  files.forEach((file, index) => {
+    const img = document.createElement('img');
+    img.alt = `예약 사진 ${index + 1} 미리보기`;
+    img.src = URL.createObjectURL(file);
+    previewUrls.push(img.src);
+    preview.append(img);
+  });
+  parsePhotos.disabled = !files.length;
+});
+
+async function preparePhotos() {
+  const images = [];
+  for (const url of previewUrls) {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { alpha: false });
+    const originalSize = Math.max(image.naturalWidth, image.naturalHeight);
+    try {
+      for (let limit = 1600; limit >= 600; limit -= 200) {
+        const scale = Math.min(1, limit / originalSize);
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const jpeg = canvas.toDataURL('image/jpeg', 0.8);
+        if (jpeg.length <= 1_300_000) {
+          images.push(jpeg);
+          break;
+        }
+      }
+    } finally {
+      canvas.width = canvas.height = 0;
+      image.removeAttribute('src');
+    }
+  }
+  if (images.length !== previewUrls.length) throw new Error();
+  return images;
+}
+
 bookingForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (parseButton.disabled) return;
+  const usePhotos = !photoPanel.hidden;
   const text = email.value.trim();
-  if (!text) {
+  if (usePhotos && !previewUrls.length) return;
+  if (!usePhotos && !text) {
     bookingStatus.textContent = '예약 확인 메일 내용을 붙여넣어 주세요.';
     email.focus();
     return;
   }
   parseButton.disabled = true;
   sampleButton.disabled = true;
+  photoMode.disabled = textMode.disabled = reselect.disabled = imageInput.disabled = parsePhotos.disabled = true;
   email.readOnly = true;
-  bookingStatus.textContent = '정리하고 있어요…';
+  bookingStatus.textContent = usePhotos ? '사진을 읽고 있어요…' : '정리하고 있어요…';
   try {
-    const booking = await postJson('/api/booking/parse', { text });
-    arrivalDetails = { arrivalDate: booking.arrivalDate, arrivalAirport: booking.arrivalAirport };
+    const booking = usePhotos
+      ? await postJson('/api/booking/parse-photos', {
+        images: await preparePhotos().catch(() => { throw new Error(noPhotoBooking); }),
+      })
+      : await postJson('/api/booking/parse', { text });
     fieldSources = booking.fieldSources ?? {};
     timeLookupFailed = booking.departureTimeLookupFailed === true;
     for (const field of reviewFields) {
@@ -192,8 +285,7 @@ bookingForm.addEventListener('submit', async (event) => {
         && choice.value === (booking.arrivalCountry === 'JP' ? 'JP' : 'ZZ');
     }
     for (const choice of airportChoices) choice.checked = choice.value === booking.departureAirport;
-    arrivalAirport.hidden = !booking.arrivalAirport;
-    arrivalAirport.textContent = booking.arrivalAirport ? `도착 공항 코드 ${booking.arrivalAirport}` : '';
+    airportSource.hidden = !booking.departureAirport || fieldSources.departureAirport !== 'photo';
     email.value = '';
     bookingStatus.textContent = '';
     showScreen(bookingForm, tripForm, 'review-title');
@@ -201,8 +293,11 @@ bookingForm.addEventListener('submit', async (event) => {
     bookingStatus.textContent = error instanceof TypeError
       ? '연결이 끊겼어요. 다시 시도해 주세요.' : error.message;
   } finally {
+    if (usePhotos) clearPhotos();
     parseButton.disabled = false;
     sampleButton.disabled = false;
+    photoMode.disabled = textMode.disabled = reselect.disabled = imageInput.disabled = false;
+    parsePhotos.disabled = !previewUrls.length;
     email.readOnly = false;
   }
 });
@@ -224,6 +319,7 @@ tripForm.addEventListener('submit', async (event) => {
   if (!tripForm.reportValidity()) return;
 
   const data = Object.fromEntries(Array.from(new FormData(tripForm), ([name, value]) => [name, value.trim()]));
+  data.arrivalAirport = data.arrivalAirport.toUpperCase();
   if (data.departureAirport === 'GMP' && data.arrivalCountry !== 'JP') {
     tripStatus.textContent = '김포공항 출발 안내는 일본행 항공편을 지원해요.';
     countryChoices[0].focus();
@@ -232,7 +328,7 @@ tripForm.addEventListener('submit', async (event) => {
   createButton.disabled = true;
   tripStatus.textContent = '안내 링크를 만들고 있어요…';
   try {
-    const { travelerToken, helperToken } = await postJson('/api/trips', { ...arrivalDetails, ...data });
+    const { travelerToken, helperToken } = await postJson('/api/trips', data);
     const travelerLink = makeLink('/trip.html', travelerToken);
     document.getElementById('traveler-link').value = travelerLink;
     document.getElementById('open-trip').href = travelerLink;

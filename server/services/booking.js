@@ -39,6 +39,8 @@ const instructions = [
   'arrivalDate는 가는 편의 현지 도착 날짜 YYYY-MM-DD입니다. 메일에 도착 날짜가 명시되지 않으면 출발 날짜로 추측하지 말고 null로 두세요.',
   'arrivalAirport에는 메일에 명시된 도착 공항의 IATA 영문 세 자리 코드만 적으세요. 도시 이름이나 출발 공항 코드로 추측하지 마세요.',
 ].join('\n');
+const photoInstructions = instructions.replaceAll('메일', '사진') + '\n'
+  + '여러 사진을 함께 보되 서로 다른 예약의 정보를 섞지 마세요. 읽을 수 있는 예약 정보가 없으면 모든 필드를 null로 반환하세요.';
 
 function isCalendarDate(value) {
   if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return false;
@@ -74,8 +76,15 @@ async function lookupDepartureTime(flightNumber, departureDate, {
   return { departureTime: null, reason: info?.reason || '출발 시각을 찾지 못했어요.' };
 }
 
-async function parseBooking(text) {
-  const extracted = await extractJson({ instructions, input: text, name: 'booking_details', schema });
+async function parseBooking(text, images) {
+  const fromPhotos = Boolean(images);
+  const input = fromPhotos ? [{ role: 'user', content: [
+    { type: 'input_text', text: '사진에서 같은 예약의 가는 편 정보를 읽어 주세요.' },
+    ...images.map((image_url) => ({ type: 'input_image', image_url, detail: 'high' })),
+  ] }] : text;
+  const extracted = await extractJson({
+    instructions: fromPhotos ? photoInstructions : instructions, input, name: 'booking_details', schema,
+  });
   const booking = Object.fromEntries(fields.map((field) => {
     const value = typeof extracted?.[field] === 'string' ? extracted[field].trim() : '';
     return [field, value && value.length <= 120 ? value : null];
@@ -92,13 +101,17 @@ async function parseBooking(text) {
   const departureAirport = booking.departureAirport?.toUpperCase();
   booking.departureAirport = departureAirports.includes(departureAirport) ? departureAirport : null;
 
-  const fieldSources = {};
+  if (!validTime.test(booking.departureTime ?? '')) booking.departureTime = null;
+  const fieldSources = fromPhotos
+    ? Object.fromEntries(fields.filter((field) => booking[field] && extracted[field]).map((field) => [field, 'photo']))
+    : {};
   let departureTimeLookupFailed = false;
   if (!isCalendarDate(booking.departureDate)) {
     booking.departureDate = booking.flightNumber ? nextDate(booking.departureDate, dateInSeoul()) : null;
     if (booking.departureDate) fieldSources.departureDate = 'inferred-year';
   }
-  if (!validTime.test(booking.departureTime ?? '')) booking.departureTime = null;
+  if (fromPhotos && !['flightNumber', 'bookingRef', 'departureDate', 'departureTime', 'arrivalDate',
+    'departureAirport', 'arrivalAirport'].some((field) => booking[field])) return null;
   if (booking.flightNumber && booking.departureDate && (!booking.departureAirport || !booking.departureTime)) {
     const candidates = await Promise.all((booking.departureAirport ? [booking.departureAirport] : departureAirports)
       .map(async (code) => ({

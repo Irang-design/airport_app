@@ -256,6 +256,14 @@ dialog button { width: 100%; margin-top: 20px; }
 .setup textarea { resize: vertical; }
 .setup input::placeholder { color: #526483; }
 .setup-fields label { display: block; margin-bottom: 4px; }
+.photo-previews { display: flex; flex-wrap: wrap; gap: 12px; }
+.photo-previews img {
+  width: min(100px, 28%);
+  height: 100px;
+  object-fit: contain;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
 .departure-time-field button { width: 100%; margin-top: 8px; }
 
 .setup-buttons {

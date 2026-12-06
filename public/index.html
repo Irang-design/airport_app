@@ -5,19 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항</title>
-    <link rel="stylesheet" href="/css/styles.css?v=9d">
-    <script src="/js/setup.js?v=9d" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=9e">
+    <script src="/js/setup.js?v=9e" defer></script>
   </head>
   <body>
     <main class="setup">
       <header class="setup-header"><h1>차근차근 공항</h1></header>
 
       <form id="booking-form" class="setup-section">
+        <div class="setup-buttons">
+          <button type="button" id="choose-photo" class="next" aria-controls="booking-photos">📷 예약 화면 사진으로 넣기</button>
+          <button type="button" id="choose-text" class="previous" aria-controls="booking-text">📋 글자 붙여넣기</button>
+        </div>
+        <div id="booking-photos" class="setup-section" hidden>
+          <p>예약 확인 메일, 앱 화면, 카톡 안내를 캡처하거나 종이 예약증을 찍어서 올려주세요. 사진은 분석에만 쓰고 저장하지 않아요.</p>
+          <input id="booking-images" type="file" accept="image/*" multiple hidden>
+          <div id="photo-previews" class="photo-previews"></div>
+          <div class="setup-buttons">
+            <button type="button" id="reselect-photos" class="previous">사진 다시 고르기</button>
+            <button type="submit" id="parse-photos" class="next" aria-describedby="photo-review-note" disabled>예약 정보 읽어오기</button>
+          </div>
+          <p id="photo-review-note" class="highlight-note">읽어온 정보는 다음 화면에서 확인하고 고칠 수 있어요</p>
+        </div>
+        <div id="booking-text" class="setup-section">
         <label for="booking-email">예약 확인 메일 내용을 붙여넣어 주세요</label>
         <textarea id="booking-email" rows="7" maxlength="12000" required></textarea>
         <div class="setup-buttons">
           <button type="button" id="insert-sample" class="previous">샘플 메일 넣기</button>
-          <button type="submit" id="parse-booking" class="next">AI로 정리하기</button>
+          <button type="submit" id="parse-booking" class="next" aria-describedby="text-review-note">예약 정보 읽어오기</button>
+        </div>
+        <p id="text-review-note" class="highlight-note">읽어온 정보는 다음 화면에서 확인하고 고칠 수 있어요</p>
         </div>
         <p id="booking-status" role="status"></p>
       </form>
@@ -39,8 +56,9 @@
           <div>
             <label for="arrivalCity">도착 도시</label>
             <input id="arrivalCity" name="arrivalCity" required maxlength="120">
-            <p id="arrival-airport" hidden></p>
           </div>
+          <div><label for="arrivalAirport">도착 공항 코드 (선택)</label><input id="arrivalAirport" name="arrivalAirport" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" placeholder="예: FUK"></div>
+          <div><label for="arrivalDate">도착 날짜 (선택)</label><input id="arrivalDate" name="arrivalDate" type="date" min="0001-01-01" max="9999-12-31"></div>
         </div>
 
         <fieldset class="setup-group">
@@ -49,6 +67,7 @@
             <label><input type="radio" name="departureAirport" value="ICN" required> 인천공항</label>
             <label><input type="radio" name="departureAirport" value="GMP"> 김포공항</label>
           </div>
+          <p id="departure-airport-source" class="missing-hint" hidden>사진에서 읽음</p>
         </fieldset>
 
         <fieldset class="setup-group">
