@@ -59,7 +59,7 @@ function setupVisitJapan({ tripUrl, getInfo, openHelp, onComplete }) {
         } catch {
           status.textContent = copyValue === value
             ? '복사하지 못했어요. 화면의 글자를 길게 눌러 복사해 주세요.'
-            : `복사하지 못했어요. 아래 영문 이름을 길게 눌러 복사해 주세요. ${copyValue}`;
+            : `복사하지 못했어요. 이 값을 길게 눌러 복사해 주세요. ${copyValue}`;
         }
       });
       copy.setAttribute('aria-label', `${label} 복사`);
@@ -243,10 +243,10 @@ function setupVisitJapan({ tripUrl, getInfo, openHelp, onComplete }) {
     const card = element('section', body);
     card.className = 'share-card';
     element('h3', card, '이렇게 입력하세요');
-    for (const [label, value] of [
-      ['일본 도착 날짜', info.arrivalDate], ['항공사', info.airline],
+    for (const [label, value, copyValue] of [
+      ['일본 도착 날짜', displayJourneyDate(info.arrivalDate), info.arrivalDate ?? null], ['항공사', info.airline],
       ['편명', info.flightNumber],
-    ]) copyRow(card, label, value);
+    ]) copyRow(card, label, value, copyValue);
     const airportName = info.arrivalAirportName
       ? `${info.arrivalAirportName} (${info.arrivalAirport})`
       : info.arrivalAirport ? `${info.arrivalAirport} · 공항 이름은 예약에서 확인해 주세요` : null;

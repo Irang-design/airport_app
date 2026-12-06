@@ -12,6 +12,7 @@
     "helpTerminal": "{terminal}으로 가는 길을 찾고 있어요.",
     "helpTerminalUnknown": "인천공항에서 출발 터미널로 가는 길을 찾고 있어요.",
     "helpGate": "{gate}번 탑승구를 찾고 있어요.",
+    "shuttleNotice": "🚆 탑승구가 탑승동에 있어요. 출국심사 후 '탑승동' 안내판을 따라 셔틀트레인을 타세요. 이동에 15분 정도 걸려요.",
     "helpGateUnknown": "탑승구를 찾고 있어요.",
     "airportArrivalTargetPending": "출발 시각을 확인하면 공항 도착 목표 시각을 알려드려요",
     "checkinByReference": "키오스크에서 예약을 찾으세요.",

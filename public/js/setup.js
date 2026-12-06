@@ -22,6 +22,7 @@ const countryChoices = tripForm.querySelectorAll('input[name="arrivalCountry"]')
 const airportChoices = tripForm.querySelectorAll('input[name="departureAirport"]');
 const flightField = document.getElementById('flightNumber');
 const dateField = document.getElementById('departureDate');
+const arrivalDateField = document.getElementById('arrivalDate');
 const timeField = document.getElementById('departureTime');
 const retryTimeButton = document.getElementById('retry-departure-time');
 const timeStatus = document.getElementById('departure-time-status');
@@ -64,15 +65,14 @@ function showFieldHint(field) {
   const source = fieldSources[field.name];
   const confirmDate = source === 'inferred-year';
   const hint = document.getElementById(`${field.id}-hint`);
-  const missingMessages = {
-    bookingRef: '없어도 괜찮아요. 공항 키오스크에서 여권으로 체크인할 수 있어요',
-    departureTime: '비워두셔도 돼요. 공항 운항 정보에서 자동으로 불러와요',
-  };
-  const missingMessage = missingMessages[field.name] ?? 'AI가 찾지 못했어요. 직접 입력해 주세요';
+  const optional = !field.required;
+  const missingMessage = optional ? '비워둬도 괜찮아요' : 'AI가 찾지 못했어요. 직접 입력해 주세요';
   hint.textContent = missing ? missingMessage : confirmDate ? '확인해 주세요'
-      : source === 'airport' ? '공항 운항 정보로 채웠어요' : source === 'photo' ? '사진에서 읽음' : '';
+      : source === 'airport' ? '공항 운항 정보로 채웠어요' : source === 'photo' ? '사진에서 읽음'
+      : source === 'same-day' ? '보통 출발한 날 도착해요' : '';
+  hint.classList.toggle('neutral-hint', (optional && missing) || source === 'same-day');
   hint.hidden = !hint.textContent;
-  field.classList.toggle('missing-value', missing || confirmDate);
+  field.classList.toggle('missing-value', (missing && !optional) || confirmDate);
   if (!hint.hidden) field.setAttribute('aria-describedby', hint.id);
   else field.removeAttribute('aria-describedby');
 }
@@ -96,6 +96,11 @@ for (const field of reviewFields) {
   field.after(hint);
   field.addEventListener('input', () => {
     delete fieldSources[field.name];
+    if (field === dateField && (fieldSources.arrivalDate === 'same-day' || !arrivalDateField.value)) {
+      arrivalDateField.value = field.value;
+      fieldSources.arrivalDate = 'same-day';
+      showFieldHint(arrivalDateField);
+    }
     if (field === flightField || field === dateField || field === timeField) {
       timeStatus.textContent = '';
       retryTimeButton.hidden = !timeLookupFailed || Boolean(timeField.value);

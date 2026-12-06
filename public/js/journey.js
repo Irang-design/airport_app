@@ -1,3 +1,16 @@
+const journeyDateTime = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+function displayJourneyDate(value) {
+  const date = new Date(value);
+  if (!value || !Number.isFinite(date.getTime())) return '';
+  const parts = Object.fromEntries(journeyDateTime.formatToParts(date).map(({ type, value }) => [type, value]));
+  const day = `${parts.month}월 ${parts.day}일 (${parts.weekday})`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? day : `${day} ${parts.hour}:${parts.minute}`;
+}
+
 function renderJourney(container, groups, currentStep, completedSteps, onSelect) {
   const completed = new Set(completedSteps);
   container.replaceChildren(...groups.map((group) => {

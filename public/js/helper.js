@@ -11,13 +11,6 @@ const currentCardContainer = document.querySelector('#helper-current-card');
 const helperJourneyList = document.querySelector('#helper-journey-list');
 const enableNotifications = document.querySelector('#enable-helper-notifications');
 const pageTitle = document.title;
-const clock = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-const schedule = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric',
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
 const sentReplies = new Map();
 let currentRequests = [];
 let replyOptions = [];
@@ -64,7 +57,7 @@ function initializeNotifications() {
   if (notificationInitialized || !window.Notification) return;
   notificationInitialized = true;
   if (navigator.serviceWorker) {
-    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=9i', { scope: '/helper.html' })
+    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=10', { scope: '/helper.html' })
       .then(() => navigator.serviceWorker.ready).catch(() => null);
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'HELPER_CLIENT_ID') notificationClientId = event.data.clientId;
@@ -129,18 +122,25 @@ function renderRequests(requests) {
   if (key === requestsKey) return;
   requestsKey = key;
   requestsSection.hidden = !currentRequests.length;
-  requestsContainer.replaceChildren(...currentRequests.map(({ id, stepNumber, stepTitle, createdAt, replyCode, replyText, processed }) => {
+  const archived = document.createElement('details');
+  archived.className = 'helper-archive';
+  archived.open = requestsContainer.querySelector('.helper-archive')?.open ?? false;
+  const archiveTitle = document.createElement('summary');
+  archiveTitle.textContent = `처리된 요청 (${currentRequests.length - pending}건)`;
+  archived.append(archiveTitle);
+  const activeCards = currentRequests.flatMap(({ id, stepNumber, stepTitle, createdAt, replyCode, replyText, processed }) => {
     const card = document.createElement('article');
     const handled = processed || Boolean(replyCode);
     card.className = handled ? 'share-card' : 'helper-request';
     const text = document.createElement('p');
-    text.textContent = `${clock.format(new Date(createdAt))} · ${stepNumber}단계(${stepTitle})에서 도움 요청`;
+    text.textContent = `${displayJourneyDate(createdAt)} · ${stepNumber}단계(${stepTitle})에서 도움 요청`;
     card.append(text);
     if (handled) {
       const status = document.createElement('p');
       status.textContent = replyText ? `처리됨 · ${replyText}` : '처리됨';
       card.append(status);
-      return card;
+      archived.append(card);
+      return [];
     }
 
     const actions = document.createElement('div');
@@ -178,7 +178,8 @@ function renderRequests(requests) {
     }
     card.append(actions);
     return card;
-  }));
+  });
+  requestsContainer.replaceChildren(...activeCards, ...(pending < currentRequests.length ? [archived] : []));
 }
 
 function renderCurrentCard(card, japanGuideStatus) {
@@ -235,7 +236,7 @@ function renderDashboard(data) {
   setText('flight-number', flight.flightNumber === flight.operatingFlightNumber
     ? flight.flightNumber : `${flight.flightNumber} · 실제 운항편 ${flight.operatingFlightNumber}`);
   setText('flight-departure', flight.departureAt
-    ? schedule.format(new Date(flight.departureAt)) : `${flight.departureDate} · 시각 확인 중`);
+    ? displayJourneyDate(flight.departureAt) : `${displayJourneyDate(flight.departureDate)} · 시각 확인 중`);
   setText('flight-estimated', flight.estimatedDepartureTime || '');
   for (const id of ['flight-estimated-label', 'flight-estimated']) {
     document.getElementById(id).hidden = !flight.estimatedDepartureTime;

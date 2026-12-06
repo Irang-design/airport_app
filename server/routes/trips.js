@@ -1,7 +1,7 @@
 const { createHash, createHmac, randomBytes } = require('node:crypto');
 const express = require('express');
 const pool = require('../db');
-const { generateSteps, departureAirportName, journeyOverview } = require('../services/steps');
+const { generateSteps, departureAirportName, journeyOverview, formatTripDateTime } = require('../services/steps');
 const { dateInSeoul, getDepartureCongestion } = require('../services/airport');
 const { effectiveDeparture, currentStepNumber, flightIdentity, readTripFlight, readCachedTripFlight } = require('../services/trip-view');
 const { stepHelp, hasHelper, helperPhone, japaneseStaffHelp, validRequestId } = require('../services/help');
@@ -205,6 +205,7 @@ router.get('/:travelerToken', async (req, res) => {
     checklist: trip.checklist,
     airportName: departureAirportName(trip),
     journey: journeyOverview(steps, departureAt),
+    journeyDate: formatTripDateTime(trip.departureDate),
     completedSteps: trip.completedSteps,
     japanGuide: trip.arrivalCountry === 'JP' ? {
       ...japanGuide,

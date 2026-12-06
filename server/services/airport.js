@@ -117,6 +117,13 @@ async function requestRows(path, parameters, retryTimeout = false) {
   }
 }
 
+function explicitArrivalDate(row) {
+  const raw = String(row.arrivalDateTime ?? row.arrivalDate ?? '').trim();
+  const compact = /^(\d{4})(\d{2})(\d{2})(?:\d{4}(?:\d{2})?)?$/.exec(raw);
+  const date = compact ? compact.slice(1).join('-') : /^(\d{4}-\d{2}-\d{2})(?:T.*)?$/.exec(raw)?.[1];
+  return date && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date ? date : '';
+}
+
 function formatFlight(row) {
   const schedule = row.scheduleDateTime ?? row.scheduleDatetime;
   const scheduled = String(schedule ?? '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(?:\d{2})?$/);
@@ -129,6 +136,7 @@ function formatFlight(row) {
     masterFlightNumber: normalizeFlightNumber(row.masterFlightId),
     airline: String(row.airline ?? '').trim(),
     departureDate: scheduled ? `${scheduled[1]}-${scheduled[2]}-${scheduled[3]}` : '',
+    arrivalDate: explicitArrivalDate(row),
     departureTime: scheduled ? `${scheduled[4]}:${scheduled[5]}` : '',
     destinationCode: String(row.airportCode ?? '').trim().toUpperCase(),
     terminal: normalizeTerminal(row.terminalId),
@@ -183,6 +191,7 @@ async function listGimpoDepartures(flightNumber, date = dateInSeoul()) {
         flightNumber: flight,
         masterFlightNumber: '',
         departureDate: date,
+        arrivalDate: explicitArrivalDate(row),
         departureTime: gimpoTime(row.std),
         estimatedDepartureTime: gimpoTime(row.etd),
         destinationCode: String(row.city ?? '').trim().toUpperCase(),
@@ -246,6 +255,7 @@ async function readFlight(flightNumber, date, retryMissingTime, departureAirport
         result = {
           ...result,
           operatingAirline: operatingFlight?.airline ?? '',
+          arrivalDate: operatingFlight?.arrivalDate || match.arrivalDate,
           terminal: operatingFlight?.terminal ?? '',
           checkinCounter: operatingFlight?.checkinCounter ?? '',
           gate: operatingFlight?.gate ?? '',

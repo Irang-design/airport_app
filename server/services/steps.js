@@ -3,22 +3,30 @@ const { maps, gimpo } = require('../data/airport-reference.json');
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
-  year: 'numeric', month: 'long', day: 'numeric',
+  month: 'numeric', day: 'numeric', weekday: 'short',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
+function formatTripDateTime(value, short = false) {
+  const date = new Date(value);
+  if (!value || !Number.isFinite(date.getTime())) return '';
+  const parts = Object.fromEntries(timeFormat.formatToParts(date).map(({ type, value }) => [type, value]));
+  const day = `${parts.month}월 ${parts.day}일 (${parts.weekday})`;
+  const time = `${parts.hour}:${parts.minute}`;
+  return short ? time : /^\d{4}-\d{2}-\d{2}$/.test(value) ? day : `${day} ${time}`;
+}
 const groupByStep = new Map(templates.map(({ id, group }) => [id, group]));
 const groupsById = new Map(journeyGroups.map((group) => [group.id, group]));
 
-function journeyTime(departureAt, minutesBefore) {
+function journeyTime(departureAt, minutesBefore, short = false) {
   if (!departureAt || minutesBefore == null) return null;
   const timestamp = new Date(departureAt).getTime();
-  return Number.isFinite(timestamp) ? timeFormat.format(timestamp - minutesBefore * 60_000) : null;
+  return Number.isFinite(timestamp) ? formatTripDateTime(timestamp - minutesBefore * 60_000, short) : null;
 }
 
 function journeyOverview(steps, departureAt) {
   return journeyGroups.map(({ id, icon, title, minutesBefore, timeLabel }) => ({
     id, icon, title, timeLabel,
-    time: journeyTime(departureAt, minutesBefore),
+    time: journeyTime(departureAt, minutesBefore, true),
     steps: steps.flatMap((step, index) => (step.group ?? groupByStep.get(step.id)) === id
       ? [{ id: step.id, title: step.title, number: index + 1 }] : []),
   }));
@@ -91,7 +99,7 @@ function generateSteps(trip, airportInfo = {}) {
     checkinHighlightLabel: bookingRef ? messages.checkinReferenceLabel : messages.checkinPassportLabel,
     checkinHighlightValue: bookingRef || messages.checkinByPassport,
     arrivalCity: trip.arrivalCity,
-    departureDisplay: hasDeparture ? timeFormat.format(departure) : trip.departureDate ?? '',
+    departureDisplay: formatTripDateTime(hasDeparture ? departure : trip.departureDate),
     airportArrivalTarget: journeyTime(trip.departureAt, groupsById.get('airport').minutesBefore)
       ?? messages.airportArrivalTargetPending,
     terminal: terminal || `인천공항 · ${reason}`,
@@ -126,6 +134,8 @@ function generateSteps(trip, airportInfo = {}) {
     details: step.details.map(fill).filter(Boolean),
     highlight: renderHighlight(step.highlight),
     extraHighlight: renderHighlight(step.extraHighlight),
+    ...(step.id === 'boarding-gate' && terminalKey === 'T1' && /^(?:10[1-9]|11\d|12\d|13[0-2])$/.test(gate)
+      && { shuttleNotice: messages.shuttleNotice }),
     ...(step.practice && { practice: true }),
     ...(step.mobileCheckin && { mobileCheckinNotice: messages.mobileCheckinNotice }),
     ...(!isGimpo && (step.pickupByTerminal
@@ -156,4 +166,4 @@ function presentStep(step, dutyFreePurchase) {
   return step?.purchase && dutyFreePurchase === true ? { ...step, ...step.purchase } : step;
 }
 
-module.exports = { generateSteps, presentStep, departureAirportName, departureTerminalName, journeyOverview };
+module.exports = { generateSteps, presentStep, departureAirportName, departureTerminalName, journeyOverview, formatTripDateTime };

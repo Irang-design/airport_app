@@ -113,7 +113,7 @@ async function parseBooking(text, images) {
   }
   if (fromPhotos && !['flightNumber', 'bookingRef', 'departureDate', 'departureTime', 'arrivalDate',
     'departureAirport', 'arrivalAirport'].some((field) => booking[field])) return null;
-  if (booking.flightNumber && booking.departureDate && (!booking.departureAirport || !booking.departureTime)) {
+  if (booking.flightNumber && booking.departureDate && (!booking.departureAirport || !booking.departureTime || !booking.arrivalDate)) {
     const candidates = await Promise.all((booking.departureAirport ? [booking.departureAirport] : departureAirports)
       .map(async (code) => ({
         code,
@@ -126,12 +126,20 @@ async function parseBooking(text, images) {
     if (matches.length === 1) {
       const { code, flight } = matches[0];
       booking.departureAirport ??= code;
+      if (!booking.arrivalDate && isCalendarDate(flight.arrivalDate)) {
+        booking.arrivalDate = flight.arrivalDate;
+        fieldSources.arrivalDate = 'airport';
+      }
       if (!booking.departureTime && validTime.test(flight.departureTime ?? '')) {
         booking.departureTime = flight.departureTime;
         fieldSources.departureTime = 'airport';
       }
     }
     departureTimeLookupFailed = !booking.departureTime;
+  }
+  if (!booking.arrivalDate && booking.departureDate) {
+    booking.arrivalDate = booking.departureDate;
+    fieldSources.arrivalDate = 'same-day';
   }
   return { ...booking, fieldSources, departureTimeLookupFailed };
 }

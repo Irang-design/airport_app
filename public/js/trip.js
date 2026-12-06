@@ -36,6 +36,10 @@ const boundary = document.querySelector('#journey-boundary');
 const transition = document.querySelector('#journey-transition');
 
 const query = new URLSearchParams(window.location.search);
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab') document.documentElement.setAttribute('data-keyboard', '');
+});
+window.addEventListener('pointerdown', () => document.documentElement.removeAttribute('data-keyboard'));
 const token = query.get('k');
 const tripUrl = token && `/api/trips/${encodeURIComponent(token)}`;
 let steps = [];
@@ -127,13 +131,16 @@ function renderStep() {
   group.textContent = activeGroup ? `${activeGroup.icon} ${activeGroup.title}` : '완료';
   airportBadge.hidden = step?.phase !== '공항에서' || !airportName;
   airportBadge.textContent = airportName ? `✈️ ${airportName}` : '';
-  progressText.textContent = activeGroup ? `· ${groupNumber}/${activeGroup.steps.length}` : '';
+  progressText.textContent = activeGroup ? `${groupNumber}/${activeGroup.steps.length}` : '';
   progress.max = activeGroup?.steps.length ?? 1;
   progress.value = activeGroup ? groupNumber : 1;
   progress.setAttribute('aria-valuetext', activeGroup ? `${group.textContent} ${groupNumber}/${progress.max}` : '완료');
   title.textContent = step?.title ?? '여행 잘 다녀오세요!';
   mobileCheckinNotice.hidden = !step?.mobileCheckinNotice || checkedItems['mobile-checkin'] !== true;
   mobileCheckinNotice.textContent = step?.mobileCheckinNotice ?? '';
+  const shuttleNotice = document.querySelector('#shuttle-notice');
+  shuttleNotice.hidden = !step?.shuttleNotice;
+  shuttleNotice.textContent = step?.shuttleNotice ?? '';
   practiceButton.hidden = !step?.practice;
   japanButton.hidden = !japanGuideInfo || step?.id !== 'entry-preparation';
   action.textContent = step?.say ?? '';
@@ -330,6 +337,9 @@ async function loadTrip() {
       journey, completedSteps, practice: practiceInfo,
     } = trip);
     japanGuideInfo = trip.japanGuide;
+    const journeyDate = document.querySelector('#journey-date');
+    journeyDate.textContent = trip.journeyDate ?? '';
+    journeyDate.hidden = !trip.journeyDate;
     const flightAlert = document.querySelector('#flight-alert');
     flightAlert.textContent = trip.flightAlerts?.join(' ') ?? '';
     flightAlert.hidden = !flightAlert.textContent;

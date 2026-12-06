@@ -77,6 +77,7 @@ function setupHelp({ button, askButton, tripUrl, getStep, getStepById, getStepNu
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const link = document.createElement('a');
     link.className = 'setup-open';
+    link.classList.add('primary-link');
     link.href = `sms:${number}${appleMobile ? '&' : '?'}body=${encodeURIComponent(text)}`;
     link.textContent = '💬 문자로 알리기';
     content.append(link);
