@@ -1,5 +1,5 @@
 const { steps: templates, messages, phones, entry, dutyFreeFloors, journeyGroups } = require('../data/steps.json');
-const { maps, gimpo } = require('../data/airport-reference.json');
+const { maps, gimpo, terminalDestinations } = require('../data/airport-reference.json');
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
@@ -131,7 +131,10 @@ function generateSteps(trip, airportInfo = {}) {
     title: fill(step.title),
     helpPhrase: fill(step.helpPhrase),
     say: fill(step.say),
-    details: step.details.map(fill).filter(Boolean),
+    details: [...step.details, step.terminalTips?.[terminalKey]].filter(Boolean).map(fill).filter(Boolean),
+    ...(step.id === 'terminal' && terminalDestinations[terminalKey] && {
+      directionDestination: terminalDestinations[terminalKey],
+    }),
     highlight: renderHighlight(step.highlight),
     extraHighlight: renderHighlight(step.extraHighlight),
     ...(step.id === 'boarding-gate' && terminalKey === 'T1' && /^(?:10[1-9]|11\d|12\d|13[0-2])$/.test(gate)

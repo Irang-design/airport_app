@@ -19,6 +19,10 @@ const purchaseNo = document.querySelector('#duty-free-no');
 const map = document.querySelector('#airport-map');
 const mapLink = document.querySelector('#airport-map-link');
 const mapFloor = document.querySelector('#airport-map-floor');
+const airportDirections = document.querySelector('#airport-directions');
+const kakaoDirections = document.querySelector('#kakao-directions');
+const naverDirections = document.querySelector('#naver-directions');
+const carDirections = document.querySelector('#car-directions');
 const dutyFreeFloors = document.querySelector('#duty-free-floors');
 const overview = document.querySelector('#journey-overview');
 const overviewTitle = document.querySelector('#journey-title');
@@ -122,6 +126,61 @@ function renderHighlight(id, value) {
   document.querySelector(`#${id}-value`).textContent = value?.value ?? '';
 }
 
+function renderDirections(destination) {
+  airportDirections.hidden = !destination;
+  if (!destination) {
+    for (const link of [kakaoDirections, naverDirections, carDirections]) link.removeAttribute('href');
+    delete naverDirections.dataset.appUrl;
+    return;
+  }
+
+  const { name, latitude, longitude } = destination;
+  const encodedName = encodeURIComponent(name);
+  kakaoDirections.href = `https://map.kakao.com/link/to/${encodedName},${latitude},${longitude}`;
+  // NAVER web directions use Web Mercator meters, unlike the app scheme.
+  const radius = 6378137;
+  const x = radius * longitude * Math.PI / 180;
+  const y = radius * Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360));
+  const web = `https://map.naver.com/p/directions/-/${x},${y},${encodedName},0,PLACE_POI/-`;
+  naverDirections.href = `${web}/transit`;
+  carDirections.href = `${web}/car`;
+  naverDirections.dataset.appUrl = `nmap://route/public?dlat=${latitude}&dlng=${longitude}&dname=${encodedName}&appname=${encodeURIComponent(window.location.hostname)}`;
+}
+
+let cancelNaverFallback;
+naverDirections.addEventListener('click', (event) => {
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const appUrl = naverDirections.dataset.appUrl;
+  if (!appUrl || !isMobile || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
+  event.preventDefault();
+  cancelNaverFallback?.();
+  const webUrl = naverDirections.href;
+  const timer = window.setTimeout(() => {
+    cleanup();
+    if (!document.hidden) window.location.assign(webUrl);
+  }, 1500);
+  function cleanup() {
+    window.clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('pagehide', cleanup);
+    cancelNaverFallback = undefined;
+  }
+  function onVisibilityChange() {
+    if (document.hidden) cleanup();
+  }
+  cancelNaverFallback = cleanup;
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pagehide', cleanup);
+  try {
+    window.location.assign(appUrl);
+  } catch {
+    cleanup();
+    window.location.assign(webUrl);
+  }
+});
+
 function renderStep() {
   const base = steps[currentStep - 1];
   const choosing = Boolean(base?.purchase && dutyFreePurchase !== true);
@@ -163,6 +222,7 @@ function renderStep() {
   else mapLink.removeAttribute('href');
   mapFloor.hidden = !step?.floor;
   mapFloor.textContent = step?.floor ? `지도 위쪽에서 ${step.floor}를 선택하세요` : '';
+  renderDirections(step?.directionDestination);
   dutyFreeFloors.hidden = !step?.dutyFreeFloors;
   dutyFreeFloors.replaceChildren(...(step?.dutyFreeFloors
     ? [...step.dutyFreeFloors.lines, `출처: ${step.dutyFreeFloors.source}`].map((line) => {

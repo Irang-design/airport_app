@@ -817,6 +817,7 @@ body:has(#journey-transition[open]) :is(#trip-card, #controls) { visibility: hid
 }
 
 .airport-map, .duty-free-choice, .floor-info { margin-top: 16px; }
+#car-directions { margin-top: 10px; }
 .duty-free-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .floor-info {
   padding: 12px;

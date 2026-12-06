@@ -3,6 +3,11 @@
     "T1": "https://www.airport.kr/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=P01",
     "T2": "https://www.airport.kr/geomap/ap_ko/view.do?type=2&alertType=0&tmnlId=P03"
   },
+  "terminalDestinations": {
+    "T1": { "name": "인천국제공항 제1여객터미널", "latitude": 37.4491167, "longitude": 126.4523 },
+    "T2": { "name": "인천국제공항 제2여객터미널", "latitude": 37.4686333, "longitude": 126.4343667 },
+    "GMP": { "name": "김포국제공항 국제선", "latitude": 37.56505, "longitude": 126.8010833 }
+  },
   "gimpo": {
     "name": "김포공항",
     "terminal": "김포공항 국제선 청사",
