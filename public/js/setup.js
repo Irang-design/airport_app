@@ -327,6 +327,9 @@ const familyMessage = document.getElementById('family-share-message');
 const familyHelperStatus = document.getElementById('family-helper-status');
 const helperLinkField = document.getElementById('helper-link');
 let helperShareMessage = '';
+let helperInvite = '';
+const helperInviteButton = document.getElementById('send-helper-invite');
+const helperInviteSms = document.getElementById('helper-invite-sms');
 
 function configureHelperFields() {
   helperName.required = helperContact.required = preparingForFamily;
@@ -418,6 +421,27 @@ tripForm.addEventListener('submit', async (event) => {
       familySms.href = `sms:${appleMobile ? '&' : '?'}body=${encodeURIComponent(familyMessage.textContent)}`;
       familyShareButton.hidden = typeof navigator.share !== 'function';
       familySms.hidden = !familyShareButton.hidden;
+    } else {
+      document.getElementById('self-traveler-link').append(document.getElementById('traveler-link-fields'));
+      const hasHelper = Boolean(data.helperName || data.helperContact);
+      document.getElementById('no-helper-note').hidden = hasHelper;
+      if (hasHelper) {
+        document.getElementById('self-helper-actions').hidden = false;
+        document.getElementById('self-helper-link').append(document.getElementById('helper-link-fields'));
+        const recipient = data.helperName ? `${data.helperName}님` : '도와줄 사람';
+        document.getElementById('helper-invite-description').textContent =
+          `${recipient}에게 이 링크를 보내면, 내가 [도와줘]를 눌렀을 때 바로 확인하고 답할 수 있어요.`;
+        helperInviteButton.textContent = `💬 ${recipient}에게 보내기`;
+        helperInvite = helperInviteMessage(data, helperLinkField.value);
+        const sms = inviteSmsUrl(data.helperContact.replace(/[ -]/g, ''), helperInvite);
+        if (sms) helperInviteSms.href = sms;
+        if (sms && typeof navigator.share !== 'function') {
+          helperInviteSms.textContent = helperInviteButton.textContent;
+          helperInviteSms.classList.add('primary-link');
+          helperInviteSms.hidden = false;
+          helperInviteButton.hidden = true;
+        }
+      }
     }
     showScreen(tripForm, shareScreen, 'share-title');
   } catch (error) {
@@ -471,6 +495,18 @@ document.getElementById('send-helper-to-self').addEventListener('click', async (
     }
   }
   await copyLink(helperLinkField, familyHelperStatus, "링크를 복사했어요. 카톡 '나와의 채팅'에 붙여넣어 두세요");
+});
+
+helperInviteButton.addEventListener('click', async () => {
+  if (await shareLinkText(helperInvite)) return;
+  if (helperInviteSms.hasAttribute('href')) {
+    helperInviteButton.hidden = true;
+    helperInviteSms.classList.add('primary-link');
+    helperInviteSms.hidden = false;
+    helperInviteSms.focus();
+  } else {
+    await copyLink(helperLinkField);
+  }
 });
 
 shareScreen.addEventListener('click', async (event) => {

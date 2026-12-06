@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css?v=10f">
-    <link rel="stylesheet" href="/css/styles.css?v=10f">
-    <script src="/js/booking-photos.js?v=10f" defer></script>
-    <script src="/js/setup.js?v=10f" defer></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css?v=10g">
+    <link rel="stylesheet" href="/css/styles.css?v=10g">
+    <script src="/js/booking-photos.js?v=10g" defer></script>
+    <script src="/js/share-links.js?v=10g" defer></script>
+    <script src="/js/setup.js?v=10g" defer></script>
   </head>
   <body>
     <main class="setup">
@@ -135,7 +136,7 @@
       </form>
 
       <section id="share-screen" class="setup-section" aria-labelledby="share-title" hidden>
-        <h1 id="share-title" tabindex="-1">안내 링크가 준비됐어요</h1>
+        <h1 id="share-title" tabindex="-1">✅ 안내 링크가 만들어졌어요</h1>
         <div class="share-card">
           <div id="traveler-link-fields" class="setup-section">
             <label for="traveler-link">여행자 링크</label>
@@ -151,11 +152,14 @@
               <p id="family-share-message" class="share-message"></p>
             </details>
           </div>
-          <div class="setup-buttons" id="self-share">
-            <button type="button" class="next" data-copy="traveler-link">링크 복사</button>
-            <button type="button" class="previous" data-share="traveler-link">공유하기</button>
+          <div class="setup-section" id="self-share">
+            <h2>① 내 안내 화면 열기</h2>
+            <a id="open-trip" class="setup-open primary-link">내 안내 화면 열기</a>
+            <button type="button" class="previous" data-share="traveler-link">나에게 보내기</button>
+            <details class="share-disclosure" id="self-traveler-link">
+              <summary>링크 보기</summary>
+            </details>
           </div>
-          <a id="open-trip" class="setup-open">지금 열어보기</a>
         </div>
         <div class="share-card" id="helper-card" hidden>
           <div id="family-helper" class="setup-section" hidden>
@@ -178,11 +182,18 @@
             <label for="helper-link">도우미 링크</label>
             <input id="helper-link" type="url" readonly>
           </div>
-          <div class="setup-buttons" id="self-helper-actions">
+          <div class="setup-section" id="self-helper-actions" hidden>
+            <h2>② 도와줄 사람에게 보내기</h2>
+            <p id="helper-invite-description"></p>
+            <button type="button" class="next" id="send-helper-invite"></button>
+            <a class="setup-open" id="helper-invite-sms" hidden>💬 문자로 보내기</a>
             <button type="button" class="previous" data-copy="helper-link">링크 복사</button>
-            <button type="button" class="previous" data-share="helper-link">공유하기</button>
+            <details class="share-disclosure" id="self-helper-link">
+              <summary>링크 보기</summary>
+            </details>
           </div>
         </div>
+        <p id="no-helper-note" class="highlight-note neutral-hint" hidden>도와줄 사람을 추가하면 공항에서 도움을 요청할 수 있어요</p>
         <p id="share-status" role="status"></p>
       </section>
     </main>

@@ -276,6 +276,13 @@ html[data-keyboard] #journey-title:focus-visible { outline: 3px solid var(--blue
 }
 .share-disclosure summary { cursor: pointer; }
 .share-disclosure[open] > :not(summary) { margin-top: 8px; }
+#resend-helper-link {
+  min-height: 44px;
+  margin-top: 8px;
+  padding-inline: 0;
+  font-size: 18px;
+}
+#helper-invite-dialog .setup-open, #resend-helper-address { margin-top: 12px; }
 .missing-hint.neutral-hint { color: var(--muted); }
 .highlight-note.neutral-hint { color: var(--muted); font-size: 18px; }
 .journey-date { margin: 0 0 16px; color: var(--muted); font-variant-numeric: tabular-nums; }

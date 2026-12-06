@@ -38,6 +38,15 @@ const japanDialog = document.querySelector('#japan-guide-dialog');
 const practiceDialog = document.querySelector('#practice-dialog');
 const boundary = document.querySelector('#journey-boundary');
 const transition = document.querySelector('#journey-transition');
+const resendHelper = document.querySelector('#resend-helper-link');
+const resendStatus = document.querySelector('#resend-helper-status');
+const inviteDialog = document.querySelector('#helper-invite-dialog');
+const inviteShare = document.querySelector('#resend-helper-share');
+const inviteSms = document.querySelector('#resend-helper-sms');
+const inviteAddress = document.querySelector('#resend-helper-address');
+const inviteUrl = document.querySelector('#resend-helper-url');
+const inviteStatus = document.querySelector('#helper-invite-status');
+let inviteText = '';
 
 const query = new URLSearchParams(window.location.search);
 window.addEventListener('keydown', (event) => {
@@ -397,6 +406,7 @@ async function loadTrip() {
       journey, completedSteps, practice: practiceInfo,
     } = trip);
     japanGuideInfo = trip.japanGuide;
+    resendHelper.hidden = !canNotifyHelper;
     const journeyDate = document.querySelector('#journey-date');
     journeyDate.textContent = trip.journeyDate ?? '';
     journeyDate.hidden = !trip.journeyDate;
@@ -494,6 +504,51 @@ const startHelpReplies = setupHelp({
   getStepById: (id) => steps.find((step) => step.id === id),
   getStepNumber: helpStepNumber,
   canNotify: () => canNotifyHelper,
+});
+
+resendHelper.addEventListener('click', async () => {
+  resendHelper.disabled = true;
+  resendStatus.textContent = '';
+  try {
+    const response = await fetch(`${tripUrl}/helper-link`, { method: 'POST' });
+    if (!response.ok) throw new Error();
+    const helper = await response.json();
+    const link = new URL('/helper.html', window.location.origin);
+    link.searchParams.set('k', helper.token);
+    inviteUrl.textContent = link.href;
+    inviteText = helperInviteMessage(helper, link.href);
+    const sms = inviteSmsUrl(helper.phone, inviteText);
+    if (sms) inviteSms.href = sms;
+    else inviteSms.removeAttribute('href');
+    inviteShare.hidden = typeof navigator.share !== 'function';
+    inviteSms.hidden = !sms || !inviteShare.hidden;
+    inviteAddress.open = false;
+    inviteStatus.textContent = '';
+    inviteDialog.showModal();
+  } catch {
+    resendStatus.textContent = '도우미 링크를 불러오지 못했어요. 다시 시도해 주세요.';
+  } finally {
+    resendHelper.disabled = false;
+  }
+});
+inviteShare.addEventListener('click', async () => {
+  if (await shareLinkText(inviteText)) return;
+  inviteShare.hidden = true;
+  if (inviteSms.hasAttribute('href')) {
+    inviteSms.hidden = false;
+    inviteSms.focus();
+  } else {
+    document.querySelector('#resend-helper-copy').focus();
+  }
+});
+document.querySelector('#resend-helper-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(inviteUrl.textContent);
+    inviteStatus.textContent = '링크를 복사했어요.';
+  } catch {
+    inviteAddress.open = true;
+    inviteStatus.textContent = '아래 링크를 길게 눌러 복사해 주세요.';
+  }
 });
 
 loadTrip();

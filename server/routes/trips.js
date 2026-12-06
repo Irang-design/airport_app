@@ -13,6 +13,7 @@ const { lodgingLimits, readLodgingPhotos, romanizeLodging } = require('../servic
 
 const router = express.Router();
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
+const helperLinkToken = (token) => createHmac('sha256', token).update('helper-sms-link').digest('base64url');
 const helperPhoneError = '휴대폰 번호를 확인해 주세요 (예: 010-1234-5678)';
 
 function parseTrip(body) {
@@ -277,6 +278,20 @@ router.post('/:travelerToken/help/:stepId/translation', async (req, res) => {
   return res.json({ korean, japanese: await japaneseStaffHelp(korean) });
 });
 
+router.post('/:travelerToken/helper-link', async (req, res) => {
+  const { trip } = req;
+  if (!hasHelper(trip)) return res.sendStatus(404);
+  const token = helperLinkToken(req.params.travelerToken);
+  await pool.query(`
+    UPDATE trip_helpers SET sms_token_hash = $2
+    WHERE trip_id = $1 AND sms_token_hash IS DISTINCT FROM $2
+  `, [trip.id, hashToken(token)]);
+  res.json({
+    token, helperName: trip.helperName, phone: helperPhone(trip.helperContact),
+    travelerName: trip.travelerName, departureDate: trip.departureDate, arrivalCountry: trip.arrivalCountry,
+  });
+});
+
 router.post('/:travelerToken/help-requests', async (req, res) => {
   const { trip } = req;
   if (!hasHelper(trip)) return res.status(404).json({ error: '등록된 도우미가 없어요.' });
@@ -300,9 +315,7 @@ router.post('/:travelerToken/help-requests', async (req, res) => {
   }
   const phone = helperPhone(trip.helperContact);
   // Existing helper links are hashed. Derive a separate helper credential from the authorized traveler link.
-  const smsHelperToken = phone
-    ? createHmac('sha256', req.params.travelerToken).update('helper-sms-link').digest('base64url')
-    : null;
+  const smsHelperToken = phone ? helperLinkToken(req.params.travelerToken) : null;
   await pool.query(`
     WITH sms_link AS (
       UPDATE trip_helpers SET sms_token_hash = $5
