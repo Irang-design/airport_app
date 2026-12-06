@@ -64,7 +64,7 @@ function initializeNotifications() {
   if (notificationInitialized || !window.Notification) return;
   notificationInitialized = true;
   if (navigator.serviceWorker) {
-    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=9c', { scope: '/helper.html' })
+    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=9d', { scope: '/helper.html' })
       .then(() => navigator.serviceWorker.ready).catch(() => null);
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'HELPER_CLIENT_ID') notificationClientId = event.data.clientId;
@@ -181,14 +181,20 @@ function renderRequests(requests) {
   }));
 }
 
-function renderCurrentCard(card) {
-  const key = JSON.stringify(card);
+function renderCurrentCard(card, japanGuideStatus) {
+  const key = JSON.stringify([card, japanGuideStatus]);
   if (key === currentCardKey) return;
   currentCardKey = key;
   currentCardContainer.replaceChildren();
   const title = document.createElement('h3');
   title.textContent = card?.title ?? '여행 잘 다녀오세요!';
   currentCardContainer.append(title);
+  if (japanGuideStatus) {
+    const guide = document.createElement('p');
+    guide.className = 'highlight';
+    guide.textContent = japanGuideStatus;
+    currentCardContainer.append(guide);
+  }
   if (!card) return;
   if (card.mobileCheckinNotice) {
     const notice = document.createElement('p');
@@ -243,7 +249,7 @@ function renderDashboard(data) {
   initializeNotifications();
   renderRequests(data.requests);
   void alertNewRequests(data.requests);
-  renderCurrentCard(data.currentCard);
+  renderCurrentCard(data.currentCard, data.japanGuideStatus);
   const journeyState = JSON.stringify([data.journey, data.currentStep, data.completedSteps]);
   if (journeyState !== journeyKey) {
     journeyKey = journeyState;

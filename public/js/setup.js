@@ -28,6 +28,7 @@ const timeStatus = document.getElementById('departure-time-status');
 const arrivalAirport = document.getElementById('arrival-airport');
 let fieldSources = {};
 let timeLookupFailed = false;
+let arrivalDetails = {};
 
 async function postJson(url, data) {
   const response = await fetch(url, {
@@ -178,6 +179,7 @@ bookingForm.addEventListener('submit', async (event) => {
   bookingStatus.textContent = '정리하고 있어요…';
   try {
     const booking = await postJson('/api/booking/parse', { text });
+    arrivalDetails = { arrivalDate: booking.arrivalDate, arrivalAirport: booking.arrivalAirport };
     fieldSources = booking.fieldSources ?? {};
     timeLookupFailed = booking.departureTimeLookupFailed === true;
     for (const field of reviewFields) {
@@ -230,7 +232,7 @@ tripForm.addEventListener('submit', async (event) => {
   createButton.disabled = true;
   tripStatus.textContent = '안내 링크를 만들고 있어요…';
   try {
-    const { travelerToken, helperToken } = await postJson('/api/trips', data);
+    const { travelerToken, helperToken } = await postJson('/api/trips', { ...arrivalDetails, ...data });
     const travelerLink = makeLink('/trip.html', travelerToken);
     document.getElementById('traveler-link').value = travelerLink;
     document.getElementById('open-trip').href = travelerLink;

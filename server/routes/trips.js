@@ -6,6 +6,7 @@ const { dateInSeoul, getDepartureCongestion } = require('../services/airport');
 const { effectiveDeparture, currentStepNumber, flightIdentity, readTripFlight, readCachedTripFlight } = require('../services/trip-view');
 const { stepHelp, hasHelper, helperPhone, japaneseStaffHelp, validRequestId } = require('../services/help');
 const { answerQuestion } = require('../services/guides');
+const japanGuide = require('../data/visit-japan.json');
 
 const router = express.Router();
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
@@ -13,7 +14,7 @@ const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 function parseTrip(body) {
   const {
     travelerName, airline, flightNumber, bookingRef, departureDate, departureTime,
-    arrivalCity, arrivalCountry, departureAirport = 'ICN', phoneType, helperName, helperContact,
+    arrivalCity, arrivalCountry, arrivalDate, arrivalAirport, departureAirport = 'ICN', phoneType, helperName, helperContact,
   } = body ?? {};
   const required = [travelerName, flightNumber, arrivalCity, arrivalCountry];
   if (required.some((value) => typeof value !== 'string' || !value.trim() || value.length > 120)
@@ -33,6 +34,8 @@ function parseTrip(body) {
   const calendarCheck = new Date(`${departureDate}T00:00:00Z`);
   if (!Number.isFinite(calendarCheck.getTime())
     || calendarCheck.toISOString().slice(0, 10) !== departureDate) return null;
+  const arrival = typeof arrivalDate === 'string' && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(arrivalDate)
+    ? new Date(`${arrivalDate}T00:00:00Z`) : null;
 
   return {
     travelerName: travelerName.trim(),
@@ -43,6 +46,8 @@ function parseTrip(body) {
     departureAirport,
     departureAt: departureTime?.trim() ? `${departureDate}T${departureTime.trim()}:00+09:00` : null,
     arrivalCity: arrivalCity.trim(),
+    arrivalDate: arrival && Number.isFinite(arrival.getTime()) && arrival.toISOString().slice(0, 10) === arrivalDate ? arrivalDate : null,
+    arrivalAirport: typeof arrivalAirport === 'string' && /^[A-Z]{3}$/.test(arrivalAirport) ? arrivalAirport : null,
     arrivalCountry: arrivalCountry.trim().toUpperCase(),
     phoneType,
     helperName: helperName?.trim() || null,
@@ -67,9 +72,10 @@ router.post('/', async (req, res) => {
     WITH new_trip AS (
       INSERT INTO trips (
         traveler_name, flight_number, booking_reference, departure_at,
-        arrival_city, arrival_country, phone_type, traveler_token_hash, airline, departure_date, departure_airport
+        arrival_city, arrival_country, phone_type, traveler_token_hash, airline, departure_date, departure_airport,
+        arrival_date, arrival_airport
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $12, $13, $14)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $12, $13, $14, $15, $16)
       RETURNING id
     )
     INSERT INTO trip_helpers (trip_id, token_hash, helper_name, helper_contact)
@@ -78,6 +84,7 @@ router.post('/', async (req, res) => {
     trip.travelerName, trip.flightNumber, trip.bookingRef, trip.departureAt,
     trip.arrivalCity, trip.arrivalCountry, trip.phoneType, hashToken(travelerToken),
     hashToken(helperToken), trip.helperName, trip.helperContact, trip.airline, trip.departureDate, trip.departureAirport,
+    trip.arrivalDate, trip.arrivalAirport,
   ]);
   return res.status(201).json({ travelerToken, helperToken });
 });
@@ -91,6 +98,8 @@ router.param('travelerToken', async (req, res, next, token) => {
       booking_reference AS "bookingRef", departure_at AS "departureAt",
       to_char(departure_date, 'YYYY-MM-DD') AS "departureDate", departure_airport AS "departureAirport",
       arrival_city AS "arrivalCity", arrival_country AS "arrivalCountry",
+      to_char(arrival_date, 'YYYY-MM-DD') AS "arrivalDate", arrival_airport AS "arrivalAirport",
+      japan_lodging AS "japanLodging",
       phone_type AS "phoneType", checklist, current_step AS "currentStep", completed_steps AS "completedSteps",
       current_step_id AS "currentStepId", duty_free_purchase AS "dutyFreePurchase",
       helper_name AS "helperName", helper_contact AS "helperContact"
@@ -152,6 +161,15 @@ router.get('/:travelerToken', async (req, res) => {
     airportName: departureAirportName(trip),
     journey: journeyOverview(steps, departureAt),
     completedSteps: trip.completedSteps,
+    japanGuide: trip.arrivalCountry === 'JP' ? {
+      ...japanGuide,
+      arrivalDate: trip.arrivalDate,
+      arrivalAirport: trip.arrivalAirport || flight.destinationCode || null,
+      airline: airline || (operatingFlightNumber === trip.flightNumber ? trip.airline : null),
+      flightNumber: operatingFlightNumber,
+      codeshare: operatingFlightNumber !== trip.flightNumber,
+      lodging: trip.japanLodging,
+    } : null,
     practice: {
       airline: airline || trip.airline || '',
       flightNumber: operatingFlightNumber,
@@ -164,6 +182,30 @@ router.get('/:travelerToken', async (req, res) => {
     canNotifyHelper: hasHelper(trip),
     flightAlerts,
   });
+});
+
+router.post('/:travelerToken/japan-guide', async (req, res) => {
+  if (req.trip.arrivalCountry !== 'JP') return res.sendStatus(404);
+  const { step, lodging, complete } = req.body ?? {};
+  const fields = ['name', 'address', 'phone'];
+  if ((step !== undefined && step !== null && (!Number.isInteger(step) || step < 0 || step > japanGuide.steps.length))
+    || (complete !== undefined && complete !== true)
+    || (lodging !== undefined && (!lodging || Array.isArray(lodging) || typeof lodging !== 'object'
+      || fields.some((key) => typeof lodging[key] !== 'string' || lodging[key].length > (key === 'address' ? 350 : 120))))) {
+    return res.status(400).json({ error: '입력 내용을 확인해 주세요.' });
+  }
+  const savedLodging = lodging && Object.fromEntries(fields.map((key) => [key, lodging[key].trim()]));
+  const result = await pool.query(`
+    UPDATE trips SET
+      japan_guide_step = CASE WHEN $5::boolean THEN NULL WHEN $2::boolean THEN $3::smallint ELSE japan_guide_step END,
+      japan_lodging = COALESCE($4::jsonb, japan_lodging),
+      checklist = CASE WHEN $5::boolean THEN jsonb_set(checklist, '{entry}', 'true') ELSE checklist END
+    WHERE id = $1 AND (NOT $5::boolean OR japan_guide_step = $6)
+    RETURNING japan_lodging AS lodging, checklist
+  `, [req.trip.id, step !== undefined, step ?? null, savedLodging ? JSON.stringify(savedLodging) : null,
+    complete === true, japanGuide.steps.length]);
+  if (!result.rowCount) return res.status(409).json({ error: 'QR 받기 단계까지 진행해 주세요.' });
+  res.json(result.rows[0]);
 });
 
 router.post('/:travelerToken/ask', async (req, res) => {

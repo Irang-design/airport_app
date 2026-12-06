@@ -16,7 +16,7 @@ function normalizeFlightNumber(value) {
 
 const fields = [
   'travelerName', 'airline', 'flightNumber', 'bookingRef',
-  'departureDate', 'departureTime', 'arrivalCity', 'arrivalAirport', 'departureAirport',
+  'departureDate', 'departureTime', 'arrivalDate', 'arrivalCity', 'arrivalAirport', 'departureAirport',
 ];
 const schema = {
   type: 'object',
@@ -36,6 +36,7 @@ const instructions = [
   '편명의 항공사 코드 두 자리는 영문 또는 숫자로 구성되며 최소 한 자리는 영문입니다. 뒤에는 숫자 1~4자리가 옵니다.',
   '출발 날짜는 YYYY-MM-DD로 적으세요. 연도가 명시되지 않았고 월·일만 있다면 MM-DD로 적으세요. 연도를 추측하지 마세요.',
   '출발 시각은 메일의 출발지 시각을 HH:MM으로 적고, 명시되지 않았다면 null을 반환하세요.',
+  'arrivalDate는 가는 편의 현지 도착 날짜 YYYY-MM-DD입니다. 메일에 도착 날짜가 명시되지 않으면 출발 날짜로 추측하지 말고 null로 두세요.',
   'arrivalAirport에는 메일에 명시된 도착 공항의 IATA 영문 세 자리 코드만 적으세요. 도시 이름이나 출발 공항 코드로 추측하지 마세요.',
 ].join('\n');
 
@@ -83,6 +84,7 @@ async function parseBooking(text) {
   booking.flightNumber = flightPattern.test(flightNumber) ? flightNumber : null;
   const airportCode = booking.arrivalAirport?.toUpperCase() ?? '';
   booking.arrivalAirport = /^[A-Z]{3}$/.test(airportCode) ? airportCode : null;
+  if (!isCalendarDate(booking.arrivalDate)) booking.arrivalDate = null;
   const airport = airportsByCode.get(booking.arrivalAirport)
     ?? airportsByCity.get(normalizeCity(booking.arrivalCity ?? ''));
   booking.arrivalCountry = airport?.country ?? null;

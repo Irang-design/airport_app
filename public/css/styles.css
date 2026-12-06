@@ -428,6 +428,18 @@ dialog button { width: 100%; margin-top: 20px; }
 .compact-journey .journey-node { font-size: .9rem; }
 .compact-journey .journey-details, .compact-journey .journey-time, .compact-journey .journey-state { font-size: .8rem; }
 .checklist-practice { width: 100%; text-align: start; }
+.checklist-japan { width: 100%; margin-top: 6px; }
+.japan-guide-dialog { width: min(680px, calc(100% - 20px)); max-height: calc(100dvh - 20px); }
+.japan-guide-content { display: grid; gap: 12px; margin-bottom: 14px; }
+.japan-guide-content h3 { margin: 0; }
+.japan-supply { display: flex; align-items: center; gap: 12px; min-height: 55px; }
+.japan-guide-content input:not([type="checkbox"]) {
+  display: block; width: 100%; min-height: 60px; padding: 8px;
+  border: 2px solid var(--line); border-radius: 8px; font: inherit;
+}
+.japan-copy-row { padding: 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.japan-copy-row button { margin-top: 4px; }
+#japan-guide-fallback { margin-top: 12px; }
 .checklist-extra { display: grid; gap: 6px; padding: 8px 12px 4px; color: #334965; }
 #mobile-checkin-notice { margin: 0 0 12px; font-weight: 800; }
 

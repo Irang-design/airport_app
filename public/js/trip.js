@@ -28,6 +28,8 @@ const tripCard = document.querySelector('#trip-card');
 const controls = document.querySelector('#controls');
 const mobileCheckinNotice = document.querySelector('#mobile-checkin-notice');
 const practiceButton = document.querySelector('#practice-launch');
+const japanButton = document.querySelector('#japan-guide-launch');
+const japanDialog = document.querySelector('#japan-guide-dialog');
 
 const query = new URLSearchParams(window.location.search);
 const token = query.get('k');
@@ -41,6 +43,7 @@ let airportName = '';
 let journey = [];
 let completedSteps = [];
 let practiceInfo = {};
+let japanGuideInfo;
 let practiceCheckmark;
 let saving = false;
 const checkboxes = new Map();
@@ -75,6 +78,14 @@ function buildChecklist(items) {
     label.append(checkbox, text);
     const row = document.createElement('div');
     row.append(label);
+    if (item.id === 'entry' && japanGuideInfo) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'previous checklist-japan';
+      button.textContent = '📱 따라 만들기';
+      button.addEventListener('click', () => launchJapanGuide(button));
+      row.append(button);
+    }
     if (item.details?.length) {
       const explanation = document.createElement('div');
       explanation.id = `checklist-${item.id}-details`;
@@ -115,6 +126,7 @@ function renderStep() {
   mobileCheckinNotice.hidden = !step?.mobileCheckinNotice || checkedItems['mobile-checkin'] !== true;
   mobileCheckinNotice.textContent = step?.mobileCheckinNotice ?? '';
   practiceButton.hidden = !step?.practice;
+  japanButton.hidden = !japanGuideInfo || step?.id !== 'entry-preparation';
   action.textContent = step?.say ?? '';
   details.replaceChildren(...(step?.details ?? []).map((line) => {
     const paragraph = document.createElement('p');
@@ -245,6 +257,7 @@ async function loadTrip() {
       steps, currentStep, checklist: checkedItems, canNotifyHelper, dutyFreePurchase, airportName,
       journey, completedSteps, practice: practiceInfo,
     } = trip);
+    japanGuideInfo = trip.japanGuide;
     const flightAlert = document.querySelector('#flight-alert');
     flightAlert.textContent = trip.flightAlerts?.join(' ') ?? '';
     flightAlert.hidden = !flightAlert.textContent;
@@ -275,13 +288,24 @@ const launchPractice = setupPractice({
   onReturn: () => currentStep === 1 || saveProgress(1, checkedItems),
 });
 practiceButton.addEventListener('click', () => launchPractice(practiceButton));
+const launchJapanGuide = setupVisitJapan({
+  tripUrl, getInfo: () => japanGuideInfo, openHelp: () => help.click(),
+  onComplete: (saved) => {
+    checkedItems = saved;
+    if (checkboxes.has('entry')) checkboxes.get('entry').checked = true;
+  },
+});
+japanButton.addEventListener('click', () => launchJapanGuide(japanButton));
+function helpStepNumber() {
+  return japanDialog.open ? steps.findIndex((step) => step.id === 'entry-preparation') + 1 : currentStep;
+}
 const startHelpReplies = setupHelp({
   button: help,
   askButton: ask,
   tripUrl,
-  getStep: () => steps[currentStep - 1],
+  getStep: () => steps[helpStepNumber() - 1],
   getStepById: (id) => steps.find((step) => step.id === id),
-  getStepNumber: () => currentStep,
+  getStepNumber: helpStepNumber,
   canNotify: () => canNotifyHelper,
 });
 

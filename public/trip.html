@@ -6,11 +6,12 @@
     <meta name="theme-color" content="#ffffff">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항 · 여행 안내</title>
-    <link rel="stylesheet" href="/css/styles.css?v=9c">
-    <script src="/js/help.js?v=9c" defer></script>
-    <script src="/js/journey.js?v=9c" defer></script>
-    <script src="/js/practice.js?v=9c" defer></script>
-    <script src="/js/trip.js?v=9c" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=9d">
+    <script src="/js/help.js?v=9d" defer></script>
+    <script src="/js/journey.js?v=9d" defer></script>
+    <script src="/js/practice.js?v=9d" defer></script>
+    <script src="/js/visit-japan.js?v=9d" defer></script>
+    <script src="/js/trip.js?v=9d" defer></script>
   </head>
   <body>
     <main class="trip">
@@ -69,6 +70,7 @@
           <div id="checklist-items"></div>
         </fieldset>
         <button class="previous trip-ask" id="practice-launch" type="button" hidden>📱 미리 연습해보기</button>
+        <button class="previous trip-ask" id="japan-guide-launch" type="button" hidden>📱 따라 만들기</button>
         <button class="previous trip-ask" id="trip-ask" type="button" hidden>💬 AI에게 물어보기</button>
       </section>
     </main>
@@ -96,6 +98,15 @@
       <form method="dialog">
         <button class="previous">닫기</button>
       </form>
+    </dialog>
+    <dialog id="japan-guide-dialog" class="japan-guide-dialog" aria-labelledby="japan-guide-title">
+      <h2 id="japan-guide-title" tabindex="-1"></h2>
+      <div id="japan-guide-body" class="japan-guide-content"></div>
+      <div id="japan-guide-actions" class="japan-guide-content"></div>
+      <p id="japan-guide-status" role="status"></p>
+      <p id="japan-guide-fallback" class="highlight-note"></p>
+      <button class="previous" id="japan-guide-help" type="button">🙋 도와줘</button>
+      <form method="dialog"><button class="previous" type="submit">닫기</button></form>
     </dialog>
     <dialog id="practice-dialog" class="practice-dialog" aria-labelledby="practice-title">
       <p class="practice-disclaimer">연습용 화면이에요. 실제 기계는 항공사마다 조금 다를 수 있어요.</p>

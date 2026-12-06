@@ -4,6 +4,7 @@ const pool = require('../db');
 const { generateSteps, presentStep, departureAirportName, departureTerminalName, journeyOverview } = require('../services/steps');
 const { currentStepNumber, effectiveDeparture, flightIdentity, readTripFlight, readCachedTripFlight } = require('../services/trip-view');
 const { replyOptions, validRequestId } = require('../services/help');
+const japanGuide = require('../data/visit-japan.json');
 
 const router = express.Router();
 router.use((_req, res, next) => {
@@ -21,7 +22,7 @@ router.param('helperToken', async (req, res, next, token) => {
       departure_airport AS "departureAirport", checklist,
       arrival_country AS "arrivalCountry", phone_type AS "phoneType", current_step AS "currentStep",
       current_step_id AS "currentStepId", completed_steps AS "completedSteps", traveler_cards AS "travelerCards",
-      duty_free_purchase AS "dutyFreePurchase"
+      duty_free_purchase AS "dutyFreePurchase", japan_guide_step AS "japanGuideStep"
     FROM trip_helpers JOIN trips ON trips.id = trip_helpers.trip_id
     WHERE trip_helpers.token_hash = $1 OR trip_helpers.sms_token_hash = $1
   `, [createHash('sha256').update(token).digest('hex')]);
@@ -48,6 +49,7 @@ router.get('/:helperToken', async (req, res) => {
   const currentStep = currentStepNumber(trip, steps);
   const departureAt = effectiveDeparture(trip, flight);
   const card = presentStep(steps[currentStep - 1], trip.dutyFreePurchase);
+  const guideStep = trip.japanGuideStep;
   const complete = new Set(trip.completedSteps);
   const { operatingFlightNumber } = flightIdentity(trip, flight);
   const changes = [flight.cancelled ? '결항' : flight.delayed && '지연', flight.gateChanged && '게이트 변경'].filter(Boolean);
@@ -55,6 +57,8 @@ router.get('/:helperToken', async (req, res) => {
   res.json({
     travelerName: trip.travelerName || '여행자',
     currentStep,
+    japanGuideStatus: guideStep == null ? null : guideStep === 0 ? '일본 입국 QR 준비물 확인'
+      : `${guideStep}/${japanGuide.steps.length} ${japanGuide.steps[guideStep - 1].title}`,
     currentCard: card ? {
       ...card,
       mobileCheckinNotice: trip.checklist?.['mobile-checkin'] ? card.mobileCheckinNotice : undefined,
