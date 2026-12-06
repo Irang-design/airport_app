@@ -1,4 +1,5 @@
 const { extractJson } = require('./openai');
+const { bookingImageContent } = require('./booking-photos');
 const { dateInSeoul, getFlightInfo } = require('./airport');
 const airports = require('../data/arrival-airports.json');
 
@@ -80,7 +81,7 @@ async function parseBooking(text, images) {
   const fromPhotos = Boolean(images);
   const input = fromPhotos ? [{ role: 'user', content: [
     { type: 'input_text', text: '사진에서 같은 예약의 가는 편 정보를 읽어 주세요.' },
-    ...images.map((image_url) => ({ type: 'input_image', image_url, detail: 'high' })),
+    ...bookingImageContent(images),
   ] }] : text;
   const extracted = await extractJson({
     instructions: fromPhotos ? photoInstructions : instructions, input, name: 'booking_details', schema,

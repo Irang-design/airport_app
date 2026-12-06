@@ -444,6 +444,13 @@ body:has(#journey-transition[open]) :is(#trip-card, #controls) { visibility: hid
 .japan-guide-dialog { width: min(680px, calc(100% - 20px)); max-height: calc(100dvh - 20px); }
 .japan-guide-content { display: grid; gap: 12px; margin-bottom: 14px; }
 .japan-guide-content h3 { margin: 0; }
+.lodging-edit { border: 0; padding: 0; margin: 0; min-width: 0; }
+.lodging-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.lodging-comparison > div { padding: 8px; border: 1px solid currentColor; overflow-wrap: anywhere; }
 .japan-supply { display: flex; align-items: center; gap: 12px; min-height: 55px; }
 .japan-guide-content input:not([type="checkbox"]) {
   display: block; width: 100%; min-height: 60px; padding: 8px;

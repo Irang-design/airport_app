@@ -7,6 +7,9 @@ const { effectiveDeparture, currentStepNumber, flightIdentity, readTripFlight, r
 const { stepHelp, hasHelper, helperPhone, japaneseStaffHelp, validRequestId } = require('../services/help');
 const { answerQuestion } = require('../services/guides');
 const japanGuide = require('../data/visit-japan.json');
+const arrivalAirports = require('../data/arrival-airports.json');
+const { validBookingImages } = require('../services/booking-photos');
+const { lodgingLimits, readLodgingPhotos, romanizeLodging } = require('../services/lodging');
 
 const router = express.Router();
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
@@ -56,13 +59,13 @@ function parseTrip(body) {
   };
 }
 
-router.use(express.json({ limit: '16kb' }));
+const parseTripJson = express.json({ limit: '16kb' });
 router.use((_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
 
-router.post('/', async (req, res) => {
+router.post('/', parseTripJson, async (req, res) => {
   const contact = req.body?.helperContact;
   if (contact != null && (typeof contact !== 'string' || contact.length > 200
     || (contact.trim() && (!/^[0-9+ -]+$/.test(contact)
@@ -118,6 +121,38 @@ router.param('travelerToken', async (req, res, next, token) => {
   next();
 });
 
+function validLodging(lodging) {
+  return lodging && typeof lodging === 'object' && !Array.isArray(lodging)
+    && Object.entries(lodgingLimits).every(([key, limit]) =>
+      typeof lodging[key] === 'string' && lodging[key].length <= limit);
+}
+
+router.post('/:travelerToken/japan-guide/lodging-photos',
+  express.json({ limit: 4_000_000, inflate: false }), async (req, res) => {
+    const images = req.body?.images;
+    req.body = undefined;
+    if (req.trip.arrivalCountry !== 'JP') return res.sendStatus(404);
+    if (!validBookingImages(images, 2)) return res.status(400).json({ error: '숙소 예약 사진을 최대 2장까지 골라 주세요.' });
+    try {
+      res.json(await readLodgingPhotos(images));
+    } catch {
+      res.status(502).json({ error: '사진을 읽지 못했어요. 다시 시도해 주세요.' });
+    } finally {
+      images.length = 0;
+    }
+  });
+
+router.use(parseTripJson);
+router.post('/:travelerToken/japan-guide/lodging-romanize', async (req, res) => {
+  if (req.trip.arrivalCountry !== 'JP') return res.sendStatus(404);
+  if (!validLodging(req.body)) return res.status(400).json({ error: '숙소 정보를 확인해 주세요.' });
+  try {
+    return res.json(await romanizeLodging(req.body));
+  } catch {
+    return res.status(502).json({ error: '영문으로 바꾸지 못했어요. 다시 시도해 주세요.' });
+  }
+});
+
 function currentTime(req) {
   const value = req.query.now;
   const localHosts = ['localhost', '127.0.0.1', '[::1]', '::1'];
@@ -161,6 +196,9 @@ router.get('/:travelerToken', async (req, res) => {
       : '탑승 게이트가 바뀌었어요. 공항 전광판을 확인하세요.');
   }
   const { operatingFlightNumber, airline } = flightIdentity(trip, flight);
+  const arrivalAirport = trip.arrivalAirport?.trim().toUpperCase()
+    || flight.destinationCode?.trim().toUpperCase() || null;
+  const arrivalAirportDetails = arrivalAirports.find(({ code }) => code === arrivalAirport);
   const firstInitial = Array.from(trip.travelerName ?? '')[0];
   res.json({
     steps: steps.map((step) => ({ ...step, help: stepHelp(trip, flight, step) })),
@@ -171,7 +209,9 @@ router.get('/:travelerToken', async (req, res) => {
     japanGuide: trip.arrivalCountry === 'JP' ? {
       ...japanGuide,
       arrivalDate: trip.arrivalDate,
-      arrivalAirport: trip.arrivalAirport || flight.destinationCode || null,
+      arrivalAirport,
+      arrivalAirportName: arrivalAirportDetails?.name ?? null,
+      arrivalAirportEnglishName: arrivalAirportDetails?.englishName ?? null,
       airline: airline || (operatingFlightNumber === trip.flightNumber ? trip.airline : null),
       flightNumber: operatingFlightNumber,
       codeshare: operatingFlightNumber !== trip.flightNumber,
@@ -194,14 +234,12 @@ router.get('/:travelerToken', async (req, res) => {
 router.post('/:travelerToken/japan-guide', async (req, res) => {
   if (req.trip.arrivalCountry !== 'JP') return res.sendStatus(404);
   const { step, lodging, complete } = req.body ?? {};
-  const fields = ['name', 'address', 'phone'];
   if ((step !== undefined && step !== null && (!Number.isInteger(step) || step < 0 || step > japanGuide.steps.length))
     || (complete !== undefined && complete !== true)
-    || (lodging !== undefined && (!lodging || Array.isArray(lodging) || typeof lodging !== 'object'
-      || fields.some((key) => typeof lodging[key] !== 'string' || lodging[key].length > (key === 'address' ? 350 : 120))))) {
+    || (lodging !== undefined && !validLodging(lodging))) {
     return res.status(400).json({ error: '입력 내용을 확인해 주세요.' });
   }
-  const savedLodging = lodging && Object.fromEntries(fields.map((key) => [key, lodging[key].trim()]));
+  const savedLodging = lodging && Object.fromEntries(Object.keys(lodgingLimits).map((key) => [key, lodging[key].trim()]));
   const result = await pool.query(`
     UPDATE trips SET
       japan_guide_step = CASE WHEN $5::boolean THEN NULL WHEN $2::boolean THEN $3::smallint ELSE japan_guide_step END,
