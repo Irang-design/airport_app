@@ -2,6 +2,7 @@ const group = document.querySelector('#group');
 const airportBadge = document.querySelector('#airport-badge');
 const progress = document.querySelector('#progress');
 const progressText = document.querySelector('#progress-text');
+const progressLabel = document.querySelector('#progress-label');
 const title = document.querySelector('#step-title');
 const action = document.querySelector('#step-action');
 const details = document.querySelector('#step-details');
@@ -30,6 +31,9 @@ const mobileCheckinNotice = document.querySelector('#mobile-checkin-notice');
 const practiceButton = document.querySelector('#practice-launch');
 const japanButton = document.querySelector('#japan-guide-launch');
 const japanDialog = document.querySelector('#japan-guide-dialog');
+const practiceDialog = document.querySelector('#practice-dialog');
+const boundary = document.querySelector('#journey-boundary');
+const transition = document.querySelector('#journey-transition');
 
 const query = new URLSearchParams(window.location.search);
 const token = query.get('k');
@@ -46,6 +50,11 @@ let practiceInfo = {};
 let japanGuideInfo;
 let practiceCheckmark;
 let saving = false;
+let saveFinished = Promise.resolve();
+let navigationVersion = 0;
+let navigationReady = false;
+let transitionTimer;
+let returnToChecklist = false;
 const checkboxes = new Map();
 
 function buildChecklist(items) {
@@ -55,7 +64,7 @@ function buildChecklist(items) {
       button.type = 'button';
       button.className = 'previous checklist-practice';
       button.textContent = item.label;
-      button.addEventListener('click', () => launchPractice(button));
+      button.addEventListener('click', () => openGuide('practice', button));
       practiceCheckmark = document.createElement('span');
       practiceCheckmark.textContent = ' ✅ 완료';
       practiceCheckmark.hidden = !checkedItems[item.id];
@@ -83,7 +92,7 @@ function buildChecklist(items) {
       button.type = 'button';
       button.className = 'previous checklist-japan';
       button.textContent = '📱 따라 만들기';
-      button.addEventListener('click', () => launchJapanGuide(button));
+      button.addEventListener('click', () => openGuide('japan', button));
       row.append(button);
     }
     if (item.details?.length) {
@@ -154,7 +163,6 @@ function renderStep() {
       paragraph.textContent = line;
       return paragraph;
     }) : []));
-  previous.hidden = currentStep === 1;
   next.hidden = !step || choosing;
   help.hidden = !step;
   ask.hidden = !step;
@@ -165,27 +173,90 @@ function showStep() {
   tripCard.hidden = false;
   controls.hidden = false;
   journeyButton.hidden = false;
+  progressLabel.hidden = false;
+  progress.hidden = false;
+  previous.hidden = currentStep === 1 && history.state?.entryStep !== 1;
   try { sessionStorage.setItem(`airport-journey:${token}`, '1'); } catch {}
   window.scrollTo(0, 0);
   title.focus({ preventScroll: true });
 }
 
 function showOverview() {
-  renderJourney(journeyList, journey, currentStep, completedSteps, async (number) => {
-    if (saving) return;
-    if (number === currentStep || await saveProgress(number, checkedItems)) showStep();
+  renderJourney(journeyList, journey, currentStep, completedSteps, (number) => {
+    void navigateStep(number, { entryStep: number });
   });
   tripCard.hidden = true;
   controls.hidden = true;
   journeyButton.hidden = true;
+  progressLabel.hidden = true;
+  progress.hidden = true;
   overview.hidden = false;
   window.scrollTo(0, 0);
   overviewTitle.focus({ preventScroll: true });
 }
 
+function goToOverview() {
+  const depth = history.state?.depth ?? 0;
+  if (depth > 0) history.go(-depth);
+  else showOverview();
+}
+
+function groupForStep(number) {
+  return journey.find(({ id }) => id === steps[number - 1]?.group);
+}
+
+async function navigateStep(number, { entryStep = history.state?.entryStep, completeStep = false, purchaseAnswer } = {}) {
+  if (saving) return;
+  const version = navigationVersion;
+  const priorGroup = groupForStep(currentStep);
+  if (number !== currentStep && !await saveProgress(number, checkedItems, { completeStep, purchaseAnswer })) return;
+  if (version !== navigationVersion) return;
+  history.pushState({ tripJourney: true, depth: (history.state?.depth ?? 0) + 1, step: currentStep, entryStep }, '');
+  showStep();
+  const followingGroup = groupForStep(currentStep);
+  if (completeStep && priorGroup && followingGroup && priorGroup !== followingGroup) {
+    document.querySelector('#journey-transition-title').textContent =
+      `✅ ${priorGroup.title} 끝! 다음은 ${followingGroup.title}이에요`;
+    transition.showModal();
+    transitionTimer = setTimeout(() => transition.close(), 1500);
+  }
+}
+
+transition.addEventListener('close', () => {
+  clearTimeout(transitionTimer);
+  if (!tripCard.hidden) title.focus({ preventScroll: true });
+});
+
+window.addEventListener('popstate', async ({ state }) => {
+  if (!navigationReady) return;
+  const version = ++navigationVersion;
+  for (const dialog of [boundary, transition, practiceDialog, japanDialog]) {
+    if (dialog.open) dialog.close();
+  }
+  await saveFinished;
+  if (version !== navigationVersion) return;
+  if (!state?.step) {
+    returnToChecklist = false;
+    showOverview();
+    return;
+  }
+  const requested = returnToChecklist ? 1 : state.step;
+  returnToChecklist = false;
+  const number = Math.min(Math.max(requested, 1), steps.length + 1);
+  if (number !== currentStep) await saveProgress(number, checkedItems);
+  if (version !== navigationVersion) return;
+  if (state.step !== currentStep) {
+    history.replaceState({ ...state, step: currentStep, entryStep: undefined }, '');
+  }
+  showStep();
+  if (state.overlay) openGuide(state.overlay, title, false);
+});
+
 async function saveProgress(stepNumber, checkState, { purchaseAnswer, completeStep = false } = {}) {
   if (saving) return false;
   saving = true;
+  let finishSave;
+  saveFinished = new Promise((resolve) => { finishSave = resolve; });
   status.hidden = true;
   const changedStep = stepNumber !== currentStep;
   // Leave focus on the control while blocking a second save.
@@ -225,6 +296,7 @@ async function saveProgress(stepNumber, checkState, { purchaseAnswer, completeSt
     return false;
   } finally {
     saving = false;
+    finishSave();
     previous.removeAttribute('aria-disabled');
     next.removeAttribute('aria-disabled');
     purchaseYes.removeAttribute('aria-disabled');
@@ -263,31 +335,62 @@ async function loadTrip() {
     flightAlert.hidden = !flightAlert.textContent;
     buildChecklist(steps[0].checklist);
     renderStep();
-    for (const id of ['progress-label', 'progress']) {
-      document.getElementById(id).hidden = false;
-    }
     let visited;
     try { visited = sessionStorage.getItem(`airport-journey:${token}`); } catch {}
-    if (visited) showStep();
-    else showOverview();
+    const savedNavigation = history.state;
+    navigationReady = true;
+    if (savedNavigation?.tripJourney && savedNavigation.step) {
+      history.replaceState({ ...savedNavigation, step: currentStep, overlay: undefined }, '');
+      showStep();
+    } else {
+      history.replaceState({ tripJourney: true, depth: 0 }, '');
+      if (visited && !savedNavigation?.tripJourney) void navigateStep(currentStep);
+      else showOverview();
+    }
     startHelpReplies();
   } catch {
     title.textContent = '여행 정보를 불러올 수 없어요. 다시 시도해 주세요.';
   }
 }
 
-previous.addEventListener('click', () => saveProgress(currentStep - 1, checkedItems));
-next.addEventListener('click', () => saveProgress(currentStep + 1, checkedItems, { completeStep: true }));
+previous.addEventListener('click', () => {
+  if (saving) return;
+  if (history.state?.entryStep === currentStep) {
+    goToOverview();
+    return;
+  }
+  const preceding = groupForStep(currentStep - 1);
+  const active = groupForStep(currentStep);
+  if (active && preceding && preceding !== active) {
+    document.querySelector('#journey-boundary-title').textContent = `${preceding.title}로 돌아갈까요?`;
+    boundary.showModal();
+    return;
+  }
+  void navigateStep(currentStep - 1);
+});
+document.querySelector('#return-group').addEventListener('click', () => {
+  boundary.close();
+  void navigateStep(currentStep - 1);
+});
+document.querySelector('#return-overview').addEventListener('click', () => {
+  boundary.close();
+  goToOverview();
+});
+next.addEventListener('click', () => navigateStep(currentStep + 1, { completeStep: true }));
 purchaseYes.addEventListener('click', () => saveProgress(currentStep, checkedItems, { purchaseAnswer: true }));
-purchaseNo.addEventListener('click', () => saveProgress(currentStep + 1, checkedItems, { purchaseAnswer: false, completeStep: true }));
-journeyButton.addEventListener('click', showOverview);
-startJourney.addEventListener('click', showStep);
+purchaseNo.addEventListener('click', () => navigateStep(currentStep + 1, { purchaseAnswer: false, completeStep: true }));
+journeyButton.addEventListener('click', goToOverview);
+startJourney.addEventListener('click', () => navigateStep(currentStep, { entryStep: null }));
 const launchPractice = setupPractice({
   getInfo: () => practiceInfo,
   onComplete: () => saveProgress(currentStep, { ...checkedItems, 'kiosk-practice': true }),
-  onReturn: () => currentStep === 1 || saveProgress(1, checkedItems),
+  onReturn: async () => {
+    const saved = currentStep === 1 || await saveProgress(1, checkedItems);
+    returnToChecklist = saved && practiceDialog.open;
+    return saved;
+  },
 });
-practiceButton.addEventListener('click', () => launchPractice(practiceButton));
+practiceButton.addEventListener('click', () => openGuide('practice', practiceButton));
 const launchJapanGuide = setupVisitJapan({
   tripUrl, getInfo: () => japanGuideInfo, openHelp: () => help.click(),
   onComplete: (saved) => {
@@ -295,7 +398,21 @@ const launchJapanGuide = setupVisitJapan({
     if (checkboxes.has('entry')) checkboxes.get('entry').checked = true;
   },
 });
-japanButton.addEventListener('click', () => launchJapanGuide(japanButton));
+japanButton.addEventListener('click', () => openGuide('japan', japanButton));
+function openGuide(kind, control, record = true) {
+  const dialog = kind === 'practice' ? practiceDialog : japanDialog;
+  const launch = kind === 'practice' ? launchPractice : launchJapanGuide;
+  launch(control);
+  if (record && dialog.open) {
+    const state = history.state;
+    history.pushState({ ...state, depth: state.depth + 1, overlay: kind }, '');
+  }
+}
+for (const [kind, dialog] of [['practice', practiceDialog], ['japan', japanDialog]]) {
+  dialog.addEventListener('close', () => {
+    if (history.state?.overlay === kind) history.back();
+  });
+}
 function helpStepNumber() {
   return japanDialog.open ? steps.findIndex((step) => step.id === 'entry-preparation') + 1 : currentStep;
 }

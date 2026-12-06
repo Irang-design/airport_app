@@ -394,6 +394,9 @@ dialog button { width: 100%; margin-top: 20px; }
 .helper-current-card h3 { margin: 0 0 8px; font-size: 1.25rem; }
 .helper-highlight-value { font-size: 1.35rem; font-weight: 800; }
 .journey-button { width: 100%; margin-top: 12px; }
+.journey-back { padding-inline: 12px; white-space: nowrap; }
+#journey-boundary, #journey-transition { width: min(460px, calc(100% - 24px)); }
+body:has(#journey-transition[open]) :is(#trip-card, #controls) { visibility: hidden; }
 .journey-list {
   display: grid;
   gap: 12px;

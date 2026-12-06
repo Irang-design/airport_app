@@ -6,12 +6,12 @@
     <meta name="theme-color" content="#ffffff">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항 · 여행 안내</title>
-    <link rel="stylesheet" href="/css/styles.css?v=9f">
-    <script src="/js/help.js?v=9f" defer></script>
-    <script src="/js/journey.js?v=9f" defer></script>
-    <script src="/js/practice.js?v=9f" defer></script>
-    <script src="/js/visit-japan.js?v=9f" defer></script>
-    <script src="/js/trip.js?v=9f" defer></script>
+    <link rel="stylesheet" href="/css/styles.css?v=9g">
+    <script src="/js/help.js?v=9g" defer></script>
+    <script src="/js/journey.js?v=9g" defer></script>
+    <script src="/js/practice.js?v=9g" defer></script>
+    <script src="/js/visit-japan.js?v=9g" defer></script>
+    <script src="/js/trip.js?v=9g" defer></script>
   </head>
   <body>
     <main class="trip">
@@ -28,11 +28,11 @@
       <header class="trip-header">
         <p class="brand">차근차근 공항</p>
         <div class="progress-label" id="progress-label" hidden>
+          <button class="previous journey-back" id="show-journey" type="button" hidden>← 전체 여정</button>
           <span class="phase-label"><span id="group"></span> <span id="airport-badge" class="airport-badge" hidden></span></span>
           <span id="progress-text"></span>
         </div>
         <progress id="progress" aria-label="여행 단계 진행" hidden></progress>
-        <button class="previous journey-button" id="show-journey" type="button" hidden>🗺️ 전체 보기</button>
       </header>
 
       <p id="save-status" role="alert" tabindex="-1" hidden></p>
@@ -85,6 +85,15 @@
       </div>
     </footer>
 
+    <dialog id="journey-boundary" aria-labelledby="journey-boundary-title">
+      <h2 id="journey-boundary-title"></h2>
+      <button id="return-group" class="next" type="button">돌아가기</button>
+      <button id="return-overview" class="previous" type="button">전체 여정 보기</button>
+    </dialog>
+    <dialog id="journey-transition" aria-labelledby="journey-transition-title">
+      <h2 id="journey-transition-title"></h2>
+      <form method="dialog"><button class="next" type="submit">계속</button></form>
+    </dialog>
     <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
       <h2 id="help-title" tabindex="-1">도와줘</h2>
       <div class="help-menu" id="help-menu">

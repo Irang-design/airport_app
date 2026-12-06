@@ -64,7 +64,7 @@ function initializeNotifications() {
   if (notificationInitialized || !window.Notification) return;
   notificationInitialized = true;
   if (navigator.serviceWorker) {
-    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=9f', { scope: '/helper.html' })
+    notificationRegistration = navigator.serviceWorker.register('/helper-notifications.js?v=9g', { scope: '/helper.html' })
       .then(() => navigator.serviceWorker.ready).catch(() => null);
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data?.type === 'HELPER_CLIENT_ID') notificationClientId = event.data.clientId;
