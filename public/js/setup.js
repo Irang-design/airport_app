@@ -8,6 +8,8 @@ const sampleEmail = [
 ].join('\n');
 
 const bookingForm = document.querySelector('#booking-form');
+const welcome = document.querySelector('#welcome');
+const backToWelcome = document.querySelector('#back-to-welcome');
 const email = document.querySelector('#booking-email');
 const sampleButton = document.querySelector('#insert-sample');
 const parseButton = document.querySelector('#parse-booking');
@@ -35,10 +37,13 @@ const imageInput = document.getElementById('booking-images');
 const preview = document.getElementById('photo-previews');
 const reselect = document.getElementById('reselect-photos');
 const parsePhotos = document.getElementById('parse-photos');
+const photoActions = document.getElementById('photo-actions');
+const photoReviewNote = document.getElementById('photo-review-note');
 const noPhotoBooking = '사진에서 예약 정보를 찾지 못했어요. 더 밝게 다시 찍거나, 글자 붙여넣기를 이용해 주세요.';
 let previewUrls = [];
 let fieldSources = {};
 let timeLookupFailed = false;
+let preparingForFamily = false;
 
 async function postJson(url, data) {
   const response = await fetch(url, {
@@ -184,22 +189,56 @@ function clearPhotos() {
   previewUrls = [];
   preview.replaceChildren();
   imageInput.value = '';
-  parsePhotos.disabled = true;
+  updatePhotoActions();
 }
 
-photoMode.addEventListener('click', () => {
-  photoPanel.hidden = false;
-  textPanel.hidden = true;
-  email.disabled = true;
+function updatePhotoActions() {
+  const hasPhotos = previewUrls.length > 0;
+  photoActions.hidden = photoReviewNote.hidden = !hasPhotos;
+  parsePhotos.disabled = !hasPhotos;
+  photoMode.className = !photoPanel.hidden && !hasPhotos ? 'next' : 'previous';
+}
+
+function selectBookingMode(photos) {
+  photoPanel.hidden = !photos;
+  textPanel.hidden = photos;
+  email.disabled = photos;
+  photoMode.setAttribute('aria-pressed', String(photos));
+  textMode.setAttribute('aria-pressed', String(!photos));
   bookingStatus.textContent = '';
+  if (photos) updatePhotoActions();
+  else clearPhotos();
+}
+
+document.querySelector('#welcome-start').addEventListener('click', (event) => {
+  event.preventDefault();
+  const title = document.querySelector('#prepare-title');
+  title.focus({ preventScroll: true });
+  document.querySelector('#prepare-role').scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    block: 'start',
+  });
+});
+for (const [selector, family] of [['#prepare-self', false], ['#prepare-family', true]]) {
+  document.querySelector(selector).addEventListener('click', () => {
+    preparingForFamily = family;
+    document.querySelector('#booking-title').textContent = family ? '가족의 예약 화면을 올려주세요' : '예약 화면을 올려주세요';
+    selectBookingMode(true);
+    showScreen(welcome, bookingForm, 'booking-title');
+  });
+}
+backToWelcome.addEventListener('click', () => {
+  clearPhotos();
+  email.value = '';
+  showScreen(bookingForm, welcome, 'welcome-title');
+});
+
+photoMode.addEventListener('click', () => {
+  selectBookingMode(true);
   imageInput.click();
 });
 textMode.addEventListener('click', () => {
-  clearPhotos();
-  photoPanel.hidden = true;
-  textPanel.hidden = false;
-  email.disabled = false;
-  bookingStatus.textContent = '';
+  selectBookingMode(false);
   email.focus();
 });
 reselect.addEventListener('click', () => imageInput.click());
@@ -221,7 +260,7 @@ imageInput.addEventListener('change', () => {
     previewUrls.push(img.src);
     preview.append(img);
   });
-  parsePhotos.disabled = !files.length;
+  updatePhotoActions();
 });
 
 bookingForm.addEventListener('submit', async (event) => {
@@ -236,6 +275,7 @@ bookingForm.addEventListener('submit', async (event) => {
     return;
   }
   parseButton.disabled = true;
+  backToWelcome.disabled = true;
   sampleButton.disabled = true;
   photoMode.disabled = textMode.disabled = reselect.disabled = imageInput.disabled = parsePhotos.disabled = true;
   email.readOnly = true;
@@ -261,6 +301,7 @@ bookingForm.addEventListener('submit', async (event) => {
     airportSource.hidden = !booking.departureAirport || fieldSources.departureAirport !== 'photo';
     email.value = '';
     bookingStatus.textContent = '';
+    configureHelperFields();
     showScreen(bookingForm, tripForm, 'review-title');
   } catch (error) {
     bookingStatus.textContent = error instanceof TypeError
@@ -268,6 +309,7 @@ bookingForm.addEventListener('submit', async (event) => {
   } finally {
     if (usePhotos) clearPhotos();
     parseButton.disabled = false;
+    backToWelcome.disabled = false;
     sampleButton.disabled = false;
     photoMode.disabled = textMode.disabled = reselect.disabled = imageInput.disabled = false;
     parsePhotos.disabled = !previewUrls.length;
@@ -276,7 +318,22 @@ bookingForm.addEventListener('submit', async (event) => {
 });
 
 const helperContact = document.getElementById('helperContact');
+const helperName = document.getElementById('helperName');
 const helperPhoneError = document.getElementById('helper-phone-error');
+const helperGroup = document.getElementById('setup-helper-group');
+const familyShareButton = document.getElementById('family-share-button');
+const familySms = document.getElementById('family-sms');
+const familyMessage = document.getElementById('family-share-message');
+
+function configureHelperFields() {
+  helperName.required = helperContact.required = preparingForFamily;
+  document.getElementById('setup-helper-title').textContent = preparingForFamily ? '도와줄 사람(나)' : '도와줄 사람';
+  document.getElementById('setup-helper-optional').hidden = preparingForFamily;
+  document.getElementById('setup-helper-name-label').textContent = preparingForFamily ? '이름' : '이름 (선택)';
+  document.getElementById('setup-helper-phone-label').textContent = preparingForFamily ? '휴대폰 번호' : '휴대폰 번호 (선택)';
+  if (preparingForFamily) document.getElementById('review-title').after(helperGroup);
+  else createButton.before(helperGroup);
+}
 
 function validateHelperPhone() {
   const number = helperContact.value.replace(/[ -]/g, '');
@@ -308,6 +365,8 @@ function makeLink(path, token) {
 tripForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (createButton.disabled) return;
+  helperName.value = helperName.value.trim();
+  helperContact.value = helperContact.value.trim();
   if (!validateHelperPhone()) {
     helperContact.focus();
     return;
@@ -337,12 +396,37 @@ tripForm.addEventListener('submit', async (event) => {
       document.getElementById('helper-link').value = makeLink('/helper.html', helperToken);
       document.getElementById('helper-card').hidden = false;
     }
+    if (preparingForFamily) {
+      document.getElementById('share-title').textContent = '여행자 링크를 가족에게 보내세요';
+      document.getElementById('family-share').hidden = false;
+      document.getElementById('self-share').hidden = true;
+      document.getElementById('open-trip').hidden = true;
+      document.getElementById('helper-link-label').textContent = '내가 볼 화면';
+      document.getElementById('share-helper-link').hidden = true;
+      familyMessage.textContent = `${data.travelerName}님, 공항 안내 링크예요. 여행 날 이 링크를 열고 한 단계씩 따라가세요: ${travelerLink}`;
+      const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      familySms.href = `sms:${appleMobile ? '&' : '?'}body=${encodeURIComponent(familyMessage.textContent)}`;
+      familyShareButton.hidden = typeof navigator.share !== 'function';
+      familySms.hidden = !familyShareButton.hidden;
+    }
     showScreen(tripForm, shareScreen, 'share-title');
   } catch (error) {
     tripStatus.textContent = error instanceof TypeError
       ? '연결이 끊겼어요. 다시 시도해 주세요.' : error.message;
   } finally {
     createButton.disabled = false;
+  }
+});
+
+familyShareButton.addEventListener('click', async () => {
+  try {
+    await navigator.share({ text: familyMessage.textContent });
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    familyShareButton.hidden = true;
+    familySms.hidden = false;
+    familySms.focus();
   }
 });
 

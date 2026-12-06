@@ -5,41 +5,61 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <title>차근차근 공항</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css?v=10">
-    <link rel="stylesheet" href="/css/styles.css?v=10">
-    <script src="/js/booking-photos.js?v=10" defer></script>
-    <script src="/js/setup.js?v=10" defer></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard-dynamic-subset.css?v=10b">
+    <link rel="stylesheet" href="/css/styles.css?v=10b">
+    <script src="/js/booking-photos.js?v=10b" defer></script>
+    <script src="/js/setup.js?v=10b" defer></script>
   </head>
   <body>
     <main class="setup">
-      <header class="setup-header">
-        <h1>차근차근 공항</h1>
-        <p class="setup-intro">처음 가는 공항도, 한 단계씩 차근차근</p>
-        <ul class="setup-features">
-          <li>한 단계씩 안내</li>
-          <li>멀리 있는 가족과 연결</li>
-          <li>공식 정보로 답하는 AI</li>
-        </ul>
-      </header>
+      <section id="welcome" class="setup-section" aria-labelledby="welcome-title">
+        <header class="welcome-hero">
+          <svg class="welcome-plane" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M55 9c-3-3-7-2-11 2L33 22 13 16l-5 5 17 9-9 9-9-1-4 4 12 7 7 12 4-4-1-9 9-9 9 17 5-5-6-20 11-11c4-4 5-8 2-11Z"/>
+          </svg>
+          <h1 id="welcome-title" tabindex="-1">차근차근 공항</h1>
+          <p class="setup-intro">처음 가는 공항도, 한 단계씩 차근차근</p>
+          <a class="setup-open primary-link" id="welcome-start" href="#prepare-role">여행 준비 시작하기</a>
+        </header>
+        <section class="share-card" aria-labelledby="welcome-guide-title">
+          <h2 id="welcome-guide-title">이렇게 도와드려요</h2>
+          <ol class="welcome-steps">
+            <li><span aria-hidden="true">1</span>예약 화면을 찍어 올리면</li>
+            <li><span aria-hidden="true">2</span>내 항공편에 맞춘 안내가 만들어지고</li>
+            <li><span aria-hidden="true">3</span>공항에서는 한 단계씩 따라가기만 하면 돼요</li>
+          </ol>
+          <p class="welcome-extra"><span aria-hidden="true">+</span>멀리 있는 가족에게 도움을 요청할 수 있어요</p>
+        </section>
+        <section class="share-card" id="prepare-role" aria-labelledby="prepare-title">
+          <h2 id="prepare-title" tabindex="-1">누가 준비하나요?</h2>
+          <div class="setup-buttons">
+            <button type="button" class="previous" id="prepare-self">제가 여행 가요</button>
+            <button type="button" class="previous" id="prepare-family">가족 여행을 대신 준비해요</button>
+          </div>
+        </section>
+        <p class="highlight-note neutral-hint">회원가입 없이 무료 · 예약 사진은 저장하지 않아요</p>
+      </section>
 
-      <form id="booking-form" class="setup-section">
+      <form id="booking-form" class="setup-section" hidden>
+        <button type="button" class="previous journey-back" id="back-to-welcome">← 처음으로</button>
+        <h1 id="booking-title" tabindex="-1">예약 화면을 올려주세요</h1>
         <div class="setup-buttons">
-          <button type="button" id="choose-photo" class="previous" aria-controls="booking-photos">📷 예약 화면 사진으로 넣기</button>
-          <button type="button" id="choose-text" class="previous" aria-controls="booking-text">📋 글자 붙여넣기</button>
+          <button type="button" id="choose-photo" class="next" aria-controls="booking-photos" aria-pressed="true">📷 예약 화면 사진으로 넣기</button>
+          <button type="button" id="choose-text" class="previous" aria-controls="booking-text" aria-pressed="false">📋 글자 붙여넣기</button>
         </div>
-        <div id="booking-photos" class="setup-section" hidden>
+        <div id="booking-photos" class="setup-section">
           <p>예약 확인 메일, 앱 화면, 카톡 안내를 캡처하거나 종이 예약증을 찍어서 올려주세요. 사진은 분석에만 쓰고 저장하지 않아요.</p>
           <input id="booking-images" type="file" accept="image/*" multiple hidden>
           <div id="photo-previews" class="photo-previews"></div>
-          <div class="setup-buttons">
+          <div class="setup-buttons" id="photo-actions" hidden>
             <button type="button" id="reselect-photos" class="previous">사진 다시 고르기</button>
             <button type="submit" id="parse-photos" class="next" aria-describedby="photo-review-note" disabled>예약 정보 읽어오기</button>
           </div>
-          <p id="photo-review-note" class="highlight-note">읽어온 정보는 다음 화면에서 확인하고 고칠 수 있어요</p>
+          <p id="photo-review-note" class="highlight-note" hidden>읽어온 정보는 다음 화면에서 확인하고 고칠 수 있어요</p>
         </div>
-        <div id="booking-text" class="setup-section">
+        <div id="booking-text" class="setup-section" hidden>
         <label for="booking-email">예약 확인 메일 내용을 붙여넣어 주세요</label>
-        <textarea id="booking-email" rows="7" maxlength="12000" required></textarea>
+        <textarea id="booking-email" rows="7" maxlength="12000" required disabled></textarea>
         <div class="setup-buttons">
           <button type="button" id="insert-sample" class="previous">샘플 메일 넣기</button>
           <button type="submit" id="parse-booking" class="next" aria-describedby="text-review-note">예약 정보 읽어오기</button>
@@ -54,7 +74,7 @@
         <div class="setup-fields" id="booking-fields">
           <div><label for="travelerName">여행자 이름</label><input id="travelerName" name="travelerName" required maxlength="120"></div>
           <div><label for="airline">항공사</label><input id="airline" name="airline" required maxlength="120"></div>
-          <div><label for="flightNumber">편명</label><input id="flightNumber" name="flightNumber" required maxlength="120" autocapitalize="characters" placeholder="예: 7C1301"></div>
+          <div><label for="flightNumber">편명</label><input id="flightNumber" name="flightNumber" required maxlength="120" autocapitalize="characters" placeholder="예) 7C1301"></div>
           <div><label for="bookingRef">예약번호 (선택)</label><input id="bookingRef" name="bookingRef" maxlength="120" autocapitalize="characters"></div>
           <div><label for="departureDate">출발 날짜</label><input id="departureDate" name="departureDate" type="date" min="0001-01-01" max="9999-12-31" required></div>
           <div class="departure-time-field">
@@ -67,7 +87,7 @@
             <label for="arrivalCity">도착 도시</label>
             <input id="arrivalCity" name="arrivalCity" required maxlength="120">
           </div>
-          <div><label for="arrivalAirport">도착 공항 코드 (선택)</label><input id="arrivalAirport" name="arrivalAirport" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" placeholder="예: FUK"></div>
+          <div><label for="arrivalAirport">도착 공항 코드 (선택)</label><input id="arrivalAirport" name="arrivalAirport" maxlength="3" pattern="[A-Za-z]{3}" autocapitalize="characters" placeholder="예) FUK"></div>
           <div><label for="arrivalDate">도착 날짜 (선택)</label><input id="arrivalDate" name="arrivalDate" type="date" min="0001-01-01" max="9999-12-31"></div>
         </div>
 
@@ -97,14 +117,14 @@
           </div>
         </fieldset>
 
-        <fieldset class="setup-group">
-          <legend>도와줄 사람</legend>
-          <p>없으면 비워두셔도 돼요</p>
+        <fieldset class="setup-group" id="setup-helper-group">
+          <legend id="setup-helper-title">도와줄 사람</legend>
+          <p id="setup-helper-optional">없으면 비워두셔도 돼요</p>
           <div class="setup-fields">
-            <div><label for="helperName">이름 (선택)</label><input id="helperName" name="helperName" maxlength="200"></div>
+            <div><label for="helperName" id="setup-helper-name-label">이름 (선택)</label><input id="helperName" name="helperName" maxlength="200"></div>
             <div>
-              <label for="helperContact">휴대폰 번호 (선택)</label>
-              <input id="helperContact" name="helperContact" type="tel" inputmode="tel" autocomplete="tel" maxlength="200" aria-describedby="helper-phone-error">
+              <label for="helperContact" id="setup-helper-phone-label">휴대폰 번호 (선택)</label>
+              <input id="helperContact" name="helperContact" type="tel" inputmode="tel" autocomplete="tel" maxlength="200" placeholder="예) 010-1234-5678" aria-describedby="helper-phone-error">
               <p id="helper-phone-error" class="phone-error" role="alert" hidden>휴대폰 번호를 확인해 주세요 (예: 010-1234-5678)</p>
             </div>
           </div>
@@ -115,22 +135,28 @@
       </form>
 
       <section id="share-screen" class="setup-section" aria-labelledby="share-title" hidden>
-        <h2 id="share-title" tabindex="-1">안내 링크가 준비됐어요</h2>
+        <h1 id="share-title" tabindex="-1">안내 링크가 준비됐어요</h1>
         <div class="share-card">
           <label for="traveler-link">여행자 링크</label>
           <input id="traveler-link" type="url" readonly>
-          <div class="setup-buttons">
+          <div id="family-share" class="setup-section" hidden>
+            <p id="family-share-message" class="share-message"></p>
+            <button type="button" id="family-share-button" class="next">💬 카톡/문자로 보내기</button>
+            <a class="setup-open" id="family-sms" hidden>💬 문자로 보내기</a>
+            <button type="button" class="previous" data-copy="traveler-link">링크 복사</button>
+          </div>
+          <div class="setup-buttons" id="self-share">
             <button type="button" class="next" data-copy="traveler-link">링크 복사</button>
             <button type="button" class="previous" data-share="traveler-link">공유하기</button>
           </div>
           <a id="open-trip" class="setup-open">지금 열어보기</a>
         </div>
         <div class="share-card" id="helper-card" hidden>
-          <label for="helper-link">도우미 링크</label>
+          <label for="helper-link" id="helper-link-label">도우미 링크</label>
           <input id="helper-link" type="url" readonly>
           <div class="setup-buttons">
             <button type="button" class="previous" data-copy="helper-link">링크 복사</button>
-            <button type="button" class="previous" data-share="helper-link">공유하기</button>
+            <button type="button" class="previous" id="share-helper-link" data-share="helper-link">공유하기</button>
           </div>
         </div>
         <p id="share-status" role="status"></p>

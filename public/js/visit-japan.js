@@ -114,7 +114,7 @@ function setupVisitJapan({ tripUrl, getInfo, openHelp, onComplete }) {
       input.name = key;
       input.type = key === 'phone' ? 'tel' : 'text';
       input.maxLength = key === 'address' ? 350 : 120;
-      input.placeholder = placeholder;
+      input.placeholder = `예) ${placeholder}`;
       input.value = info.lodging?.[key] ?? '';
       const hint = element('p', row, '사진에서 읽음');
       hint.className = 'highlight-note';

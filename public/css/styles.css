@@ -240,18 +240,35 @@ html[data-keyboard] #journey-title:focus-visible { outline: 3px solid var(--blue
   margin-bottom: 24px;
 }
 .setup-intro { font-weight: 700; }
-.setup-features {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 8px 0 16px;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 18px;
+.welcome-hero {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: clamp(20px, 6vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
 }
-.setup-features li::before { content: '✓ '; }
+.welcome-hero h1 { margin: 0; }
+.welcome-hero .setup-open { width: 100%; margin-top: 12px; }
+.welcome-plane { width: 64px; height: 64px; color: var(--blue); }
+.welcome-steps { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
+.welcome-steps li, .welcome-extra { display: flex; align-items: baseline; gap: 10px; }
+.welcome-steps span, .welcome-extra span {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--soft);
+  font-weight: 700;
+}
+#prepare-role { scroll-margin-block-start: 16px; }
+#back-to-welcome { justify-self: start; }
+.share-message { overflow-wrap: anywhere; }
 .missing-hint.neutral-hint { color: var(--muted); }
+.highlight-note.neutral-hint { color: var(--muted); font-size: 18px; }
 .journey-date { margin: 0 0 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .setup-section,
@@ -281,7 +298,7 @@ html[data-keyboard] #journey-title:focus-visible { outline: 3px solid var(--blue
 }
 
 .setup textarea { resize: vertical; }
-.setup input::placeholder { color: var(--muted); }
+input::placeholder, textarea::placeholder { color: #6b737b; opacity: 1; }
 .setup-fields label { display: block; margin-bottom: 4px; }
 .phone-error { color: #a01919; }
 .photo-previews { display: flex; flex-wrap: wrap; gap: 12px; }
