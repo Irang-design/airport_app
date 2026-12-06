@@ -2,7 +2,7 @@
   "journeyGroups": [
     { "id": "home", "icon": "🏠", "title": "집에서 준비" },
     { "id": "airport", "icon": "🏢", "title": "공항 도착", "minutesBefore": 150, "timeLabel": "공항 도착 목표" },
-    { "id": "checkin", "icon": "🧳", "title": "체크인·짐 맡기", "minutesBefore": 60, "timeLabel": "체크인 마감 예상" },
+    { "id": "checkin", "icon": "🧳", "title": "체크인·짐 맡기기", "minutesBefore": 60, "timeLabel": "체크인 마감 예상" },
     { "id": "departure", "icon": "🛂", "title": "출국하기" },
     { "id": "boarding", "icon": "✈️", "title": "탑승·일본 도착", "minutesBefore": 35, "timeLabel": "탑승 시작 예상" }
   ],
@@ -89,7 +89,7 @@
         "id": "mobile-checkin", "label": "📲 (자신 있으면) 모바일 체크인 하기",
         "details": [
           "출발 24시간 전부터 항공사 앱이나 홈페이지에서 미리 체크인할 수 있어요. 항공사와 노선에 따라 시작 시간이 달라요.",
-          "모바일 탑승권을 받았다면 공항에서 키오스크를 안 거쳐도 되고, 부칠 짐이 있으면 짐 맡기는 곳만 가면 돼요.",
+          "모바일 탑승권을 받았다면 공항에서 키오스크를 안 거쳐도 되고, 부칠 짐이 있으면 짐 맡기기만 하면 돼요.",
           "{mobileCodeshare}",
           "팁: 어렵게 느껴지면 안 해도 괜찮아요. 공항에서 키오스크 연습한 대로 하면 돼요."
         ]
